@@ -1,6 +1,6 @@
 # 開發說明
 
-> 最後修改：2026-11-17
+> 最後修改：2026-11-29
 
 使用者文件：[INSTALL.md](INSTALL.md)（安裝、更新、常見問題）、[CLIENT-GUIDE.md](CLIENT-GUIDE.md)、[SERVER-TUI.md](SERVER-TUI.md)、[AGENT-TUI.md](AGENT-TUI.md)。原始設計草案見 [DESIGN.md](DESIGN.md)。
 
@@ -35,7 +35,7 @@ whatplus-client ──Status/Schedules/...─────┘  ▲
 
 | Crate | 職責 |
 |---|---|
-| `what-core`、`what-sources`、`what-pricing` | 從 WHAT 複製：資料模型、ccusage 轉接、價格表 |
+| `what-core`、`what-sources`、`what-pricing` | 從 WHAT 複製：資料模型（含 `PricingInput`）、ccusage 轉接（只產生未計價的紀錄）、價格表與計價（`PricingTable::price`） |
 | `whatplus-proto` | `Request` / `Response`、資料型別、封包（4 bytes 長度＋JSON，上限 16 MB） |
 | `whatplus-ssh` | 金鑰掃描／解析／產生（只支援 Ed25519）、指紋、IP 白名單、用戶端連線（TOFU） |
 | `whatplus-term` | 伺服器與來源端 TUI 共用的純文字繪製（GitStatus 風格） |
@@ -53,6 +53,7 @@ whatplus-client ──Status/Schedules/...─────┘  ▲
 | `ssh/` | `mod.rs`：自己 accept TCP，**握手前**檢查白名單與「至少一把 admin」；`handler.rs`：russh Handler；`session.rs`：一問一答迴圈 |
 | `api/` | 請求處理，依角色限制（agent 只能 `Upload` / `UploadState`） |
 | `report/` | `period`（期間與排程時間）、`aggregate`（彙總）、`format`（en / zh-TW 措辭，產生 `Card`）、`card`（報告卡片：標題、說明、欄位、顏色；`fit()` 套用 Discord embed 長度上限，`to_text()` 給客戶端預覽）。報告以一則 embed 發送，Bot 需要 Embed Links 權限 |
+| `pricing/` | 伺服器計價。`mod.rs`：目前的價格表（`RwLock<Arc<PricingTable>>`），上傳時 `price_records`；`update` 下載 LiteLLM 價格表（`what_pricing::fetch_update`，存到 `pricing.dir`，預設資料庫旁的 `pricing/`）後換表並 `reprice_all`；啟動時價格表識別字串（`built-in:<版本>`／`downloaded:<時間>`）與 `runtime_status` 不同就重新計價。`auto.rs`：每分鐘檢查每日自動更新（設定存在 `server_setting`，預設關閉；設定儲存前的觸發時間不算） |
 | `delivery`、`scheduler` | 產生並發送報告；排程每 30 秒檢查。手動推送可用 `SendReport.language` 覆蓋各頻道的語言（`None`＝各頻道自己的語言，欄位可省略以相容舊客戶端） |
 | `discord/` | REST（列出 Server／頻道、發 embed 訊息，`allowed_mentions` 為空）；`gateway` 只在第一次啟動時 Identify 一次 |
 | `sanitize` | 資料值進 Discord 前：移除控制字元與 bidi 控制字元、跳脫 Markdown、中和 `@`、截斷 |
@@ -61,9 +62,9 @@ whatplus-client ──Status/Schedules/...─────┘  ▲
 
 ### 來源端（`whatplus-agent/src`）
 
-- `collect`：呼叫 `what_sources::all_sources()` 讀取並用內嵌價格表計價。
+- `collect`：呼叫 `what_sources::all_sources()` 讀取未計價的紀錄（`LoadedUsage::records()`），每筆附上 `PricingInput`。來源端不依賴 `what-pricing`。
 - `snapshot`：容器內唯讀掛載的 Antigravity SQLite（WAL）無法與主機的寫入端共用 `-shm`，會讀到過期內容。設定 `WHATPLUS_ANTIGRAVITY_SNAPSHOT`（image 預設 `/tmp/whatplus-antigravity`）時，讀取前先把 `*.db`／`*.db-wal` 複製到該目錄（只複製大小或時間有變的檔案），再讓 ccusage 讀快照。`run` 與 `admin` 各用一個子目錄。
-- `upload`：先問伺服器這台機器最新一筆的時間，往前 24 小時起重送（伺服器以內容去重），分批送出，每批最多 2000 筆。伺服器沒有資料時全部上傳。
+- `upload`：先問伺服器這台機器最新一筆**附有計價資料**的紀錄時間（`UploadState.latest_priced`），往前 24 小時起重送（伺服器以內容去重），分批送出，每批最多 2000 筆。伺服器沒有資料，或只有舊版來源端上傳的紀錄時全部上傳。
 - `daemon`：每 30 秒讀一次 `agent.json`，間隔到了就上傳。伺服器位址、私鑰、已確認的指紋三者缺一就不連線。
 - `tui/`：Server address、Private key（掃描或產生）、Verify server（TOFU）、Upload interval、Upload now、Re-send all、Show local usage sources。
 - `setup_cli`：`whatplus-agent setup status|server|key|probe|trust|interval|sources`，給設定精靈呼叫。`trust` 的結束代碼：0 成功、3 金鑰被拒、4 是 admin 金鑰、5 指紋改變。
@@ -94,7 +95,9 @@ src/
 
 ## 協定
 
-- 連線後第一個請求必須是 `Hello { protocol }`，版本不同就拒絕。
+- 連線後第一個請求必須是 `Hello { protocol }`。伺服器接受 `MIN_PROTOCOL_VERSION..=PROTOCOL_VERSION`（目前 1–2）；新版來源端與客戶端送 2，舊版伺服器會拒絕。
+- 版本 2：`UsageRecord.pricing`（`PricingInput`，可省略）、`UploadState.latest_priced`、`GetPricing`／`SavePricingSettings`／`UpdatePricing`。版本 1 的來源端不送 `pricing`，伺服器保留它算好的費用。
+- `PricingInput` 欄位對應 ccusage 計價函式的輸入：Claude 的原始模型名稱、快取寫入 5 分鐘／1 小時拆分（ccusage 欄位不公開，從 Debug 輸出讀取，有測試保護）、`speed`、日誌的 `costUSD`；Codex 的含快取輸入總數、service tier 與來源端電腦的預設 tier；Antigravity 的 token（output 含思考 token）。
 - 角色檢查在 `api::allowed`；admin 公鑰只能在伺服器 TUI 管理（`admin_keys::require_agent`）。
 - 新增請求：`whatplus-proto::Request` 加一個變體 → `api::request_name` / `allowed` / `handle` → 補測試（`ssh/tests.rs` 是端到端範例）。不相容的變更要把 `PROTOCOL_VERSION` 加一。
 
@@ -106,10 +109,13 @@ src/
 | `authorized_key` | 公鑰、角色、指紋（唯一）、個別 IP 限制、啟用 |
 | `allowed_network` | 全域白名單 |
 | `key_activity` | 最後連線時間與 IP（執行期，不 bump revision） |
-| `usage_record` | `(agent_id, record_key)` 唯一。`record_key` 是來源、時間、模型、session 與 token 數的 SHA-256 前 16 bytes；費用不列入，重送時會覆寫費用 |
+| `usage_record` | `(agent_id, record_key)` 唯一。`record_key` 是來源、時間、模型、session 與 token 數的 SHA-256 前 16 bytes；費用不列入，重送時會覆寫費用。`pricing_json` 是 `PricingInput`，NULL 表示舊版來源端上傳（沿用其費用）；舊版來源端重送時保留已有的 `pricing_json` 與伺服器算的費用 |
+| `server_setting` | 管理客戶端修改的伺服器設定（JSON），目前只有價格表自動更新（`pricing`） |
 | `discord_destination`、`destination_health` | 目的地與最近發送結果 |
 | `report_schedule`、`schedule_run` | 排程與最近一次觸發。修改排程時 `created_at` 重設為現在，避免補送 |
-| `runtime_status` | 心跳、host key 指紋、Discord 狀態、重啟 token、最近報告、最近一次被白名單拒絕的位址（同一位址每分鐘最多寫一次） |
+| `runtime_status` | 心跳、host key 指紋、Discord 狀態、重啟 token、最近報告、最近一次被白名單拒絕的位址（同一位址每分鐘最多寫一次）、價格表（`pricing.*`：使用中的版本、識別字串、最近一次更新、自動更新處理到的觸發時間） |
+
+Schema 版本 2 新增 `usage_record.pricing_json` 與 `server_setting`（版本 1 的資料庫以 `ALTER TABLE` 升級）。
 
 變更 schema 時要把 `db::SCHEMA_VERSION` 加一並寫升級步驟；變更 `config.conf` 時要把 `config::CONFIG_VERSION` 與 setup 腳本的 `CONFIG_VERSION` 加一。
 
@@ -138,6 +144,15 @@ src/
 - 測試精靈時可以用管線餵答案，但 `Read-Host -AsSecureString` 不讀管線（先建立 `secrets/discord-token`，回答不替換）。
 
 ## 驗證紀錄（2026-11-13）
+
+**伺服器計價（2026-11-29）**
+
+- 本機三種工具的日誌改走新路徑（未計價紀錄＋`PricingTable::price`）後，每日費用與舊版（來源端計價）逐日完全相同。過程中發現 ccusage 只接受固定 3 位小數秒的時間字串，已改為固定格式並加測試。
+- 原生伺服器（Windows，不經 Docker）端到端：上傳 18,682 筆真實紀錄，全部由伺服器計價；2026-10（Asia/Taipei）總計 $249.62，與本機計算相同。「立即更新」實際下載 LiteLLM 價格表（4,964 個模型），重新計算 18,682 筆；重啟後載入已下載的版本且不重複計價。自動更新設定儲存後顯示下次時間，無效時間被拒絕。
+- 客戶端（背景截圖＋送點擊）：連線後「價格表」頁正確顯示狀態與自動更新設定；按「立即更新」下載成功並重新計算全部紀錄，狀態列顯示完成訊息。
+- 尚未驗證：Docker image 重新建置、舊版來源端連到新版伺服器（只有單元測試涵蓋）。
+
+**初版**
 
 - `cargo test --workspace` 全數通過。`ssh/tests.rs` 端到端涵蓋：TOFU、指紋不符、未註冊的金鑰、角色限制、重送去重、停用金鑰、空白名單、沒有 admin。
 - 本機實測（Windows，不經 Docker）：來源端讀取真實日誌，上傳 15,453 筆，伺服器筆數一致；客戶端連線、狀態、預覽報告、排程頁、來源機器頁正常。

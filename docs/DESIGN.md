@@ -38,7 +38,7 @@
 
 ## 資料
 
-- 來源端讀取**原始紀錄**（沿用 WHAT 的 `UsageRecord`：時間、工具、模型、token、費用、專案、Session），用自己內嵌的價格表計價後上傳。
+- 來源端讀取**原始紀錄**（沿用 WHAT 的 `UsageRecord`：時間、工具、模型、token、專案、Session），附上計價用的原始資料（`PricingInput`）後上傳；費用由伺服器依它的價格表計算（2026-11-29 起，原本由來源端計價）。
 - 增量上傳：來源端記錄伺服器最後確認的位置；伺服器以「來源 + 紀錄 ID」去重（`INSERT OR IGNORE`），重送不會重複計算。
 - 伺服器 SQLite：`source_key`、`usage_record`、`report_schedule`、`discord_destination`、`delivery_log`、`runtime_status`、`configuration_state(revision)`。設定變更一律在 transaction 內 `revision + 1`（同 GitStatus `ConfigStore.mutate`）。
 

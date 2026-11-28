@@ -1,6 +1,6 @@
 # 安裝與更新
 
-> 最後修改：2026-11-13
+> 最後修改：2026-11-29
 
 這份文件帶你從零開始裝好 WHAT Plus：一台**伺服器**、每台要統計的電腦各一個**來源端**，以及一台 Windows 電腦上的**管理客戶端**。伺服器與來源端都有設定精靈，照著回答問題就能完成。
 
@@ -174,17 +174,26 @@ git pull && sudo ./setup.sh
 
 精靈**不會**幫你執行 `git pull`，記得先拉新版。想完全不用互動可以直接執行 `sudo ./setup.sh upgrade`（Windows：`.\setup.ps1 upgrade`）。
 
+**先更新伺服器，再更新來源端與管理客戶端。** 新版來源端與客戶端連不上舊版伺服器（會顯示 `protocol version 2 is not supported`）；新版伺服器則仍接受舊版來源端與客戶端。
+
 每台來源端也一樣，在 `deploy/agent/` 執行：
 
 ```bash
 git pull && ./setup.sh upgrade
 ```
 
-資料庫會在服務啟動時自動升級，既有資料都會保留。`config/config.conf` 與資料庫都有版本號；如果它們是由更新的版本寫入的（例如更新後又退回舊版），服務會拒絕啟動並說明原因。
+資料庫會在服務啟動時自動升級，既有資料都會保留。
+
+從還在來源端計算費用的版本升級時：舊紀錄先沿用來源端算的費用。每台來源端更新後，第一次上傳會把這台電腦所有的紀錄重送一次，補上伺服器計價需要的資料，之後費用就全部由伺服器計算。管理客戶端的**價格表**頁可以看到還有多少筆舊紀錄。
+
+`config/config.conf` 與資料庫都有版本號；如果它們是由更新的版本寫入的（例如更新後又退回舊版），服務會拒絕啟動並說明原因。
 
 管理客戶端重新建置 `whatplus-client.exe` 即可，設定存在 `%APPDATA%\WHATPlus\config\client.json`，不受影響。
 
 ## 常見問題
+
+**價格表更新失敗**
+伺服器要能用 HTTPS 連到 `raw.githubusercontent.com`。在伺服器主機上執行 `curl -sI https://raw.githubusercontent.com`，有回應就代表網路可以連到（有防火牆或 Proxy 只限制容器時另外確認）。失敗的原因顯示在客戶端**價格表**頁的「結果」。更新失敗時伺服器繼續使用原本的價格表，報告不受影響。
 
 **客戶端或來源端連不上（`the server closed the connection`、connection reset）**
 你的 IP 不在伺服器的白名單內，或伺服器還沒有 admin 金鑰。到[伺服器設定畫面](SERVER-TUI.md)的 **System status** 看 `Last refused` 顯示的位址，確認後加入 **Network allowlist**。用 Docker Desktop 時請看[上面的說明](#用-docker-desktop-架伺服器)。

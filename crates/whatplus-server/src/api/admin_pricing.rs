@@ -14,7 +14,12 @@ pub fn status(app: &App) -> Result<PricingStatus, ApiError> {
         what_pricing::PricingOrigin::Embedded => (PricingSource::Embedded, None, None),
         what_pricing::PricingOrigin::Updated { fetched_at, models } => (
             PricingSource::Downloaded,
-            Some(fetched_at.to_string()),
+            Some(
+                fetched_at
+                    .round(jiff::Unit::Second)
+                    .unwrap_or(*fetched_at)
+                    .to_string(),
+            ),
             Some(*models as u64),
         ),
     };
