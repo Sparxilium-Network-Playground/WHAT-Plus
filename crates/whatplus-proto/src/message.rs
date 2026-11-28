@@ -81,6 +81,11 @@ pub enum Request {
     },
     /// 立即下載最新價格表並重新計算所有紀錄的費用。回傳更新後的狀態。
     UpdatePricing,
+    /// 搜尋價格表中的模型（以空白分開的關鍵字，不分大小寫；空字串列出全部）。
+    /// 最多回傳 [`PRICE_SEARCH_LIMIT`] 筆。
+    SearchPrices {
+        query: String,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -135,6 +140,11 @@ pub enum Response {
     },
     Pricing {
         status: PricingStatus,
+    },
+    PriceList {
+        models: Vec<ModelPrice>,
+        /// 符合條件的總數（可能多於回傳的筆數）。
+        total: u64,
     },
 }
 

@@ -1,6 +1,9 @@
 //! 管理客戶端：價格表狀態、自動更新設定、立即更新。
 
-use whatplus_proto::{PricingSettings, PricingSource, PricingStatus, Response};
+use whatplus_proto::{
+    ModelPrice, PRICE_QUERY_MAX_CHARS, PRICE_SEARCH_LIMIT, PricingSettings, PricingSource,
+    PricingStatus, Response,
+};
 
 use super::{ApiError, ApiResult};
 use crate::app::App;
@@ -55,6 +58,31 @@ pub fn save_settings(app: &App, settings: PricingSettings) -> ApiResult {
         settings.minute
     );
     get(app)
+}
+
+pub fn search(app: &App, query: &str) -> ApiResult {
+    if query.chars().count() > PRICE_QUERY_MAX_CHARS {
+        return Err(ApiError::User(format!(
+            "search text is too long (max {PRICE_QUERY_MAX_CHARS} characters)"
+        )));
+    }
+    let found = app.pricing.table().search(query, PRICE_SEARCH_LIMIT);
+    Ok(Response::PriceList {
+        models: found
+            .models
+            .into_iter()
+            .map(|m| ModelPrice {
+                model: m.model,
+                input: m.input,
+                output: m.output,
+                cache_write: m.cache_write,
+                cache_read: m.cache_read,
+                input_long: m.input_long,
+                output_long: m.output_long,
+            })
+            .collect(),
+        total: found.total as u64,
+    })
 }
 
 pub async fn update_now(app: &App) -> ApiResult {

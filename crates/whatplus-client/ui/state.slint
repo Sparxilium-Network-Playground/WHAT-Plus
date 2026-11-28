@@ -139,6 +139,22 @@ export global PricingData {
     callback update-now();
 }
 
+export struct PriceRow {
+    model: string,
+    input: string,
+    output: string,
+    cache-write: string,
+    cache-read: string,
+    long: string,
+}
+
+export global PriceListData {
+    in property <[PriceRow]> rows;
+    in property <string> summary;
+    in-out property <string> query;
+    callback search();
+}
+
 export struct MachineRow {
     id: int,
     name: string,

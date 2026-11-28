@@ -1,0 +1,85 @@
+// 價格表內容：搜尋模型並列出單價（美元／每 100 萬 token）。用在「價格表」頁。
+import { Theme } from "../theme.slint";
+import { Button, LineEdit } from "std-widgets.slint";
+import { PriceListData, PriceRow, StatusBar } from "../state.slint";
+import { SectionHeader, Panel, Hint } from "common.slint";
+
+component Cell inherits Text {
+    in property <bool> head;
+    width: 92px;
+    horizontal-alignment: right;
+    vertical-alignment: center;
+    color: head ? Theme.text-muted : Theme.text;
+    font-size: head ? Theme.font-small : Theme.font-normal;
+}
+
+component PriceLine inherits HorizontalLayout {
+    in property <PriceRow> item;
+    in property <bool> head;
+    spacing: 8px;
+    padding-left: 10px;
+    padding-right: 10px;
+    min-height: 26px;
+    Text {
+        horizontal-stretch: 1;
+        text: root.item.model;
+        vertical-alignment: center;
+        overflow: elide;
+        color: root.head ? Theme.text-muted : Theme.text;
+        font-size: root.head ? Theme.font-small : Theme.font-normal;
+    }
+    Cell { head: root.head; text: root.item.input; }
+    Cell { head: root.head; text: root.item.output; }
+    Cell { head: root.head; text: root.item.cache-write; }
+    Cell { head: root.head; text: root.item.cache-read; }
+    Cell { head: root.head; width: 130px; text: root.item.long; }
+}
+
+export component PriceList inherits VerticalLayout {
+    spacing: Theme.gap;
+    SectionHeader {
+        text: @tr("Model prices");
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        LineEdit {
+            width: 320px;
+            placeholder-text: @tr("Search models, e.g. sonnet 4-5");
+            text <=> PriceListData.query;
+            accepted => { PriceListData.search(); }
+        }
+        Button {
+            text: @tr("Search");
+            enabled: !StatusBar.busy;
+            clicked => { PriceListData.search(); }
+        }
+    }
+    Hint {
+        text: PriceListData.summary;
+    }
+    if PriceListData.rows.length > 0: Panel {
+        VerticalLayout {
+            padding-top: 6px;
+            padding-bottom: 6px;
+            PriceLine {
+                head: true;
+                item: {
+                    model: @tr("Model"),
+                    input: @tr("Input"),
+                    output: @tr("Output"),
+                    cache-write: @tr("Cache write"),
+                    cache-read: @tr("Cache read"),
+                    long: @tr("Long context in / out"),
+                };
+            }
+            Rectangle {
+                height: 1px;
+                background: Theme.divider;
+            }
+            for r in PriceListData.rows: PriceLine {
+                item: r;
+            }
+        }
+    }
+}

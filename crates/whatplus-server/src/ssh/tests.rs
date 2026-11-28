@@ -253,6 +253,27 @@ async fn tofu_roles_and_upload() {
     };
     assert!(text.contains("desktop"), "{text}");
 
+    // 搜尋價格表；過長的關鍵字被拒絕。
+    let Response::PriceList { models, total } = admin
+        .request(Request::SearchPrices {
+            query: "sonnet 4-5".into(),
+        })
+        .await
+        .unwrap()
+    else {
+        panic!()
+    };
+    assert!(total as usize >= models.len() && !models.is_empty());
+    assert!(models.iter().any(|m| m.model == "claude-sonnet-4-5"));
+    assert!(
+        admin
+            .request(Request::SearchPrices {
+                query: "x".repeat(whatplus_proto::PRICE_QUERY_MAX_CHARS + 1),
+            })
+            .await
+            .is_err()
+    );
+
     // 停用後 agent 無法登入。
     admin
         .request(Request::SetAgentKeyEnabled {

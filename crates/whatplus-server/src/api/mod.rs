@@ -35,6 +35,7 @@ pub fn request_name(req: &Request) -> &'static str {
         Request::GetPricing => "get_pricing",
         Request::SavePricingSettings { .. } => "save_pricing_settings",
         Request::UpdatePricing => "update_pricing",
+        Request::SearchPrices { .. } => "search_prices",
     }
 }
 
@@ -88,6 +89,7 @@ pub async fn handle(app: &App, who: &Identity, req: Request) -> Response {
         Request::GetPricing => admin_pricing::get(app),
         Request::SavePricingSettings { settings } => admin_pricing::save_settings(app, settings),
         Request::UpdatePricing => admin_pricing::update_now(app).await,
+        Request::SearchPrices { query } => admin_pricing::search(app, &query),
     };
     result.unwrap_or_else(|e| e.into_response())
 }

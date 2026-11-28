@@ -347,3 +347,30 @@ msgstr "每天下載最新價格表"
 
 msgid "Off by default: the server only contacts the price list website when you choose to. If an update fails, the server keeps using the current price list and tries again the next day."
 msgstr "預設關閉：只有你要求時伺服器才會連到價格表網站。更新失敗時繼續使用目前的價格表，隔天再試。"
+
+msgid "Model prices"
+msgstr "模型價格"
+
+msgid "Search models, e.g. sonnet 4-5"
+msgstr "搜尋模型，例如 sonnet 4-5"
+
+msgid "Search"
+msgstr "搜尋"
+
+msgid "Model"
+msgstr "模型"
+
+msgid "Input"
+msgstr "輸入"
+
+msgid "Output"
+msgstr "輸出"
+
+msgid "Cache write"
+msgstr "快取寫入"
+
+msgid "Cache read"
+msgstr "快取讀取"
+
+msgid "Long context in / out"
+msgstr "長上下文 輸入／輸出"

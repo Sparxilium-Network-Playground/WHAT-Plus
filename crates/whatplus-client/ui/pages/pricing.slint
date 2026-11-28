@@ -3,6 +3,7 @@ import { Theme } from "../theme.slint";
 import { Button, CheckBox, SpinBox } from "std-widgets.slint";
 import { PricingData, StatusBar } from "../state.slint";
 import { PageFrame, SectionHeader, FormRow, Panel, Hint } from "../widgets/common.slint";
+import { PriceList } from "../widgets/price_list.slint";
 
 export component PricingPage inherits PageFrame {
     title: @tr("Prices");
@@ -96,4 +97,6 @@ export component PricingPage inherits PageFrame {
             clicked => { PricingData.save(); }
         }
     }
+
+    PriceList { }
 }

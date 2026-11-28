@@ -4,6 +4,7 @@ mod connection;
 mod destinations;
 mod machines;
 mod prefs;
+mod price_list;
 mod pricing;
 mod push;
 mod schedules;
@@ -20,6 +21,7 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
     schedules::init(ctx, ui);
     destinations::init(ctx, ui);
     pricing::init(ctx, ui);
+    price_list::init(ctx, ui);
     machines::init(ctx, ui);
 }
 
@@ -29,6 +31,7 @@ pub fn refresh_all(ctx: &Ctx) {
     destinations::refresh(ctx);
     schedules::refresh(ctx);
     pricing::refresh(ctx);
+    price_list::search(ctx);
     machines::refresh(ctx);
 }
 

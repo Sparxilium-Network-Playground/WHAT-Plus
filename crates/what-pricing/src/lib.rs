@@ -6,8 +6,10 @@
 //! - 底層使用 ccusage 的 `PricingMap`。ccusage-core 本身不含 HTTP client，
 //!   且本程式從不呼叫 `set_json_fetcher`，因此 ccusage 不可能自行連網。
 
+mod catalog;
 mod price;
 
+pub use catalog::{ModelPrice, PriceSearch};
 pub use price::{Priced, claude_cache_split, codex_default_tier, tier_name};
 
 use std::{
@@ -53,6 +55,7 @@ pub enum PricingOrigin {
 pub struct PricingTable {
     map: PricingMap,
     origin: PricingOrigin,
+    names: catalog::ModelNames,
 }
 
 impl std::fmt::Debug for PricingTable {
@@ -87,6 +90,7 @@ impl PricingTable {
         Self {
             map: PricingMap::load_embedded(),
             origin: PricingOrigin::Embedded,
+            names: Default::default(),
         }
     }
 

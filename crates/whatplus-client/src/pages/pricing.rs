@@ -27,6 +27,7 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
                         "價格表已更新，所有費用已重新計算。",
                     ));
                     show(ctx, ui, &status);
+                    super::price_list::search(ctx);
                 }
             });
         });

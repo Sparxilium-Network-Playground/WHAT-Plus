@@ -241,6 +241,26 @@ impl PricingSettings {
     }
 }
 
+/// 價格搜尋一次最多回傳的筆數。
+pub const PRICE_SEARCH_LIMIT: usize = 100;
+/// 價格搜尋關鍵字的長度上限（字元）。
+pub const PRICE_QUERY_MAX_CHARS: usize = 100;
+
+/// 一個模型的單價（美元／每 100 萬 token）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ModelPrice {
+    pub model: String,
+    pub input: f64,
+    pub output: f64,
+    pub cache_write: f64,
+    pub cache_read: f64,
+    /// 長上下文（通常超過 200K token）的輸入與輸出單價；沒有分段計價時為 `None`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_long: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_long: Option<f64>,
+}
+
 /// 伺服器使用中的價格表。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
