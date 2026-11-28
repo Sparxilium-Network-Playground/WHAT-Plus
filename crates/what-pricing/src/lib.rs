@@ -6,6 +6,10 @@
 //! - 底層使用 ccusage 的 `PricingMap`。ccusage-core 本身不含 HTTP client，
 //!   且本程式從不呼叫 `set_json_fetcher`，因此 ccusage 不可能自行連網。
 
+mod price;
+
+pub use price::{Priced, claude_cache_split, codex_default_tier, tier_name};
+
 use std::{
     fs,
     io::{Read, Write},

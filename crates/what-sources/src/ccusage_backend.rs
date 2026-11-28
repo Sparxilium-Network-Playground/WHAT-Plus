@@ -1,7 +1,9 @@
 //! 以 ccusage（MIT，Copyright (c) 2025 ryoppippi）實作的資料來源。
 //!
-//! 安全性：ccusage 的價格查詢一律以 `offline = true`、`CostMode::Display` 載入，
+//! 安全性：ccusage 一律以 `offline = true`、`CostMode::Display` 載入，
 //! 且本程式從不安裝 HTTP fetcher，因此讀取用量時不會連網。
+//!
+//! 這裡只產生未計價的紀錄（附上 [`PricingInput`]），費用由 [`what_pricing::PricingTable`] 計算。
 
 use std::{
     collections::{BTreeSet, HashMap},
@@ -13,21 +15,23 @@ use std::{
 use anyhow::{Context, Result};
 use ccusage_adapter_codex::{CodexServiceTier, CodexSpeedPolicy, CodexTokenUsageEvent};
 use ccusage_core::{
-    LoadedEntry, PricingMap, TokenUsageRaw,
-    cli::{AgentReportKind, CodexSpeed, CostMode, SharedArgs},
+    LoadedEntry, PricingMap,
+    cli::{CodexSpeed, CostMode, SharedArgs},
     model_aliases::resolve_model_name,
 };
 use jiff::Timestamp;
 use serde::Deserialize;
-use what_core::{Source, TokenCounts, UsageRecord};
-use what_pricing::PricingTable;
+use what_core::{
+    AntigravityPricingInput, ClaudePricingInput, CodexPricingInput, PricingInput, Source,
+    TokenCounts, UsageRecord,
+};
 
 use crate::{LoadedUsage, UsageSource};
 
 fn shared_args() -> SharedArgs {
     let mut shared = SharedArgs::with_defaults();
     // json = true 讓 ccusage 不在 stderr 顯示進度；offline 確保不連網；
-    // Display 模式讓 adapter 不自行計價，改由我們用目前的價格表計價。
+    // Display 模式讓 adapter 不自行計價；費用之後由 what-pricing 依 PricingInput 計算。
     shared.json = true;
     shared.offline = true;
     shared.mode = CostMode::Display;
@@ -104,13 +108,12 @@ struct ClaudeLoaded {
 }
 
 impl LoadedUsage for ClaudeLoaded {
-    fn price(&self, pricing: &PricingTable) -> Vec<UsageRecord> {
-        let map = pricing.ccusage_map();
+    fn records(&self) -> Vec<UsageRecord> {
         let aliases = HashMap::new();
         self.entries
             .iter()
             .filter_map(|entry| {
-                let mut record = claude_record(entry, map, &aliases)?;
+                let mut record = claude_record(entry, &aliases)?;
                 if let Some(name) = self.projects.get(entry.project.as_ref()) {
                     record.project = name.clone();
                 }
@@ -124,30 +127,25 @@ impl LoadedUsage for ClaudeLoaded {
     }
 }
 
-fn claude_record(
-    entry: &LoadedEntry,
-    map: &PricingMap,
-    aliases: &HashMap<String, String>,
-) -> Option<UsageRecord> {
+fn claude_record(entry: &LoadedEntry, aliases: &HashMap<String, String>) -> Option<UsageRecord> {
     let data = &entry.data;
     let usage = data.message.usage;
-    let pricing_model = data.message.model.as_deref();
-    let cost = ccusage_core::calculate_cost_for_usage_at(
-        pricing_model,
-        usage,
-        data.cost_usd,
-        Some(entry.timestamp),
-        CostMode::Auto,
-        Some(map),
-    );
-    let pricing_missing = ccusage_core::missing_pricing_model_for_usage(
-        pricing_model,
-        usage,
-        data.cost_usd,
-        CostMode::Auto,
-        Some(map),
-    )
-    .is_some();
+    let pricing = ClaudePricingInput {
+        model: data.message.model.clone(),
+        input_tokens: usage.input_tokens,
+        output_tokens: usage.output_tokens,
+        cache_creation_input_tokens: usage.cache_creation_input_tokens,
+        cache_read_input_tokens: usage.cache_read_input_tokens,
+        cache_creation_split: what_pricing::claude_cache_split(&usage),
+        speed: usage.speed.map(|s| {
+            match s {
+                ccusage_core::Speed::Fast => "fast",
+                ccusage_core::Speed::Standard => "standard",
+            }
+            .to_string()
+        }),
+        log_cost_usd: data.cost_usd,
+    };
     let model = entry
         .model
         .as_deref()
@@ -169,8 +167,9 @@ fn claude_record(
             cache_read: usage.cache_read_input_tokens,
             reasoning: 0,
         },
-        cost_usd: cost,
-        pricing_missing,
+        cost_usd: 0.0,
+        pricing_missing: false,
+        pricing: Some(PricingInput::Claude(pricing)),
     })
 }
 
@@ -231,11 +230,11 @@ struct CodexLoaded {
 }
 
 impl LoadedUsage for CodexLoaded {
-    fn price(&self, pricing: &PricingTable) -> Vec<UsageRecord> {
-        let map = pricing.ccusage_map();
+    fn records(&self) -> Vec<UsageRecord> {
+        let default_tier = what_pricing::codex_default_tier(self.speed);
         self.events
             .iter()
-            .filter_map(|event| codex_record(event, map, self.speed, &self.projects))
+            .filter_map(|event| codex_record(event, default_tier, &self.projects))
             .collect()
     }
 
@@ -289,24 +288,25 @@ fn merge_service_tiers(
 
 fn codex_record(
     event: &CodexTokenUsageEvent,
-    map: &PricingMap,
-    speed: CodexSpeedPolicy,
+    default_tier: &str,
     projects: &HashMap<String, String>,
 ) -> Option<UsageRecord> {
     let raw_model = event.model.as_deref().filter(|m| !m.is_empty())?;
     let timestamp: Timestamp = event.timestamp.parse().ok()?;
-    // 單一事件建成一個 group，交給 ccusage 計價，以沿用其長上下文分段與 service tier 規則。
-    let groups = ccusage_adapter_codex::aggregate_events(
-        std::slice::from_ref(event),
-        AgentReportKind::Daily,
-        Some("UTC"),
-    )
-    .ok()?;
-    let group = groups.into_values().next()?;
-    let cost = ccusage_adapter_codex::calculate_group_cost(&group, map, speed);
-    let pricing_missing = group.models.iter().any(|(model, usage)| {
-        ccusage_adapter_codex::codex_model_missing_pricing(model, usage, map)
-    });
+    let pricing = CodexPricingInput {
+        model: raw_model.to_string(),
+        input_tokens: event.input_tokens,
+        cached_input_tokens: event.cached_input_tokens,
+        cache_creation_tokens: event.cache_creation_tokens,
+        output_tokens: event.output_tokens,
+        reasoning_output_tokens: event.reasoning_output_tokens,
+        total_tokens: event.total_tokens,
+        is_fallback_model: event.is_fallback_model,
+        service_tier: event
+            .service_tier
+            .map(|t| what_pricing::tier_name(t).to_string()),
+        default_tier: default_tier.to_string(),
+    };
     let model = resolve_model_name(raw_model).into_owned();
     let input = ccusage_adapter_codex::non_cached_input_tokens(
         event.input_tokens,
@@ -329,8 +329,9 @@ fn codex_record(
             cache_read: event.cached_input_tokens,
             reasoning: event.reasoning_output_tokens,
         },
-        cost_usd: cost,
-        pricing_missing,
+        cost_usd: 0.0,
+        pricing_missing: false,
+        pricing: Some(PricingInput::Codex(pricing)),
     })
 }
 
@@ -400,12 +401,8 @@ struct AntigravityLoaded {
 }
 
 impl LoadedUsage for AntigravityLoaded {
-    fn price(&self, pricing: &PricingTable) -> Vec<UsageRecord> {
-        let map = pricing.ccusage_map();
-        self.entries
-            .iter()
-            .filter_map(|entry| antigravity_record(entry, map))
-            .collect()
+    fn records(&self) -> Vec<UsageRecord> {
+        self.entries.iter().filter_map(antigravity_record).collect()
     }
 
     fn len(&self) -> usize {
@@ -413,17 +410,19 @@ impl LoadedUsage for AntigravityLoaded {
     }
 }
 
-fn antigravity_record(entry: &LoadedEntry, map: &PricingMap) -> Option<UsageRecord> {
+fn antigravity_record(entry: &LoadedEntry) -> Option<UsageRecord> {
     let usage = entry.data.message.usage;
     let model = entry.model.clone().unwrap_or_default();
     // ccusage 把思考 token 放在 extra_total_tokens，計價時併入 output。
     let reasoning = entry.extra_total_tokens;
-    let cost_usage = TokenUsageRaw {
-        output_tokens: usage.output_tokens.saturating_add(reasoning),
-        cache_creation: None,
-        ..usage
+    let output = usage.output_tokens.saturating_add(reasoning);
+    let pricing = AntigravityPricingInput {
+        model: model.clone(),
+        input_tokens: usage.input_tokens,
+        output_tokens: output,
+        cache_creation_input_tokens: usage.cache_creation_input_tokens,
+        cache_read_input_tokens: usage.cache_read_input_tokens,
     };
-    let (cost, pricing_missing) = antigravity_cost(&model, cost_usage, entry.timestamp, map);
     Some(UsageRecord {
         source: Source::Antigravity,
         timestamp: timestamp_from_millis(entry.timestamp.as_millis())?,
@@ -432,92 +431,14 @@ fn antigravity_record(entry: &LoadedEntry, map: &PricingMap) -> Option<UsageReco
         session_id: entry.session_id.to_string(),
         tokens: TokenCounts {
             input: usage.input_tokens,
-            output: cost_usage.output_tokens,
+            output,
             cache_creation: usage.cache_creation_input_tokens,
             cache_read: usage.cache_read_input_tokens,
             reasoning,
         },
-        cost_usd: cost,
-        pricing_missing,
-    })
-}
-
-/// 移植自 ccusage `calculate_antigravity_cost` / `missing_antigravity_pricing`（未公開）。
-/// 差異：`LoadedEntry` 不保留 API provider，改以模型名稱是否為 `gemini-*` 判斷是否嘗試 Google 前綴。
-/// 由於裸模型名稱永遠先試，只有在找不到時才會用到前綴。
-fn antigravity_cost(
-    model: &str,
-    usage: TokenUsageRaw,
-    timestamp: ccusage_core::TimestampMs,
-    map: &PricingMap,
-) -> (f64, bool) {
-    let total = usage
-        .input_tokens
-        .saturating_add(usage.output_tokens)
-        .saturating_add(usage.cache_creation_token_count())
-        .saturating_add(usage.cache_read_input_tokens);
-    let candidates = antigravity_model_candidates(model);
-    let cost = if gemini_flash_pricing_alias(model).is_some() {
-        candidates
-            .iter()
-            .find_map(|c| find_exact_pricing_with_alias(map, c))
-            .map(|p| ccusage_core::calculate_cost_from_pricing(usage, p))
-    } else {
-        candidates.iter().find_map(|c| {
-            map.find(c).map(|_| {
-                ccusage_core::calculate_cost_for_usage_at(
-                    Some(c),
-                    usage,
-                    None,
-                    Some(timestamp),
-                    CostMode::Calculate,
-                    Some(map),
-                )
-            })
-        })
-    };
-    (cost.unwrap_or(0.0), total > 0 && cost.is_none())
-}
-
-const GOOGLE_PRICING_PREFIXES: [&str; 4] = ["google", "gemini", "vertex_ai", "openrouter/google"];
-
-fn gemini_flash_pricing_alias(model: &str) -> Option<&'static str> {
-    match model {
-        "gemini-3.8-flash-high" | "gemini-3.8-flash-medium" | "gemini-3.8-flash-low" => {
-            Some("gemini-3.8-flash")
-        }
-        "gemini-3.7-flash-high" | "gemini-3.7-flash-medium" | "gemini-3.7-flash-low" => {
-            Some("gemini-3.7-flash")
-        }
-        "gemini-3.6-flash-high" | "gemini-3.6-flash-medium" | "gemini-3.6-flash-low" => {
-            Some("gemini-3.6-flash")
-        }
-        _ => None,
-    }
-}
-
-fn antigravity_model_candidates(model: &str) -> Vec<String> {
-    let mut models = vec![model];
-    models.extend(gemini_flash_pricing_alias(model));
-    let google = model.starts_with("gemini");
-    let mut out = Vec::new();
-    for m in models {
-        out.push(m.to_string());
-        if google {
-            out.extend(GOOGLE_PRICING_PREFIXES.iter().map(|p| format!("{p}/{m}")));
-        }
-    }
-    let mut seen = BTreeSet::new();
-    out.retain(|c| seen.insert(c.clone()));
-    out
-}
-
-fn find_exact_pricing_with_alias(map: &PricingMap, model: &str) -> Option<ccusage_core::Pricing> {
-    map.find_exact_with_fallback(model).or_else(|| {
-        let alias = resolve_model_name(model);
-        (alias.as_ref() != model)
-            .then(|| map.find_exact_with_fallback(alias.as_ref()))
-            .flatten()
+        cost_usd: 0.0,
+        pricing_missing: false,
+        pricing: Some(PricingInput::Antigravity(pricing)),
     })
 }
 
@@ -675,29 +596,6 @@ mod tests {
             "SmartPluginAssistant"
         );
         assert_eq!(project_name_from_path("/home/a/proj/"), "proj");
-    }
-
-    #[test]
-    fn antigravity_candidates_follow_ccusage_order() {
-        assert_eq!(
-            antigravity_model_candidates("gemini-3.7-flash-medium"),
-            [
-                "gemini-3.7-flash-medium",
-                "google/gemini-3.7-flash-medium",
-                "gemini/gemini-3.7-flash-medium",
-                "vertex_ai/gemini-3.7-flash-medium",
-                "openrouter/google/gemini-3.7-flash-medium",
-                "gemini-3.7-flash",
-                "google/gemini-3.7-flash",
-                "gemini/gemini-3.7-flash",
-                "vertex_ai/gemini-3.7-flash",
-                "openrouter/google/gemini-3.7-flash",
-            ]
-        );
-        assert_eq!(
-            antigravity_model_candidates("claude-sonnet-4-6"),
-            ["claude-sonnet-4-6"]
-        );
     }
 
     #[test]

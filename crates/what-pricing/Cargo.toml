@@ -1,13 +1,15 @@
 [package]
 name = "what-pricing"
-description = "模型價格表：內嵌快照＋使用者手動更新的快取"
+description = "模型價格表（內嵌快照＋更新快取）與計價"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
 [dependencies]
+what-core.workspace = true
 ccusage-core.workspace = true
+ccusage-adapter-codex.workspace = true
 ccusage-pricing-snapshots.workspace = true
 anyhow.workspace = true
 serde.workspace = true

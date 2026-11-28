@@ -8,6 +8,8 @@ use std::fmt;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
+use crate::pricing_input::PricingInput;
+
 /// 用量來源工具。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -88,7 +90,7 @@ impl std::ops::AddAssign<&TokenCounts> for TokenCounts {
     }
 }
 
-/// 單筆 API 回應的用量（已去重、已計價）。
+/// 單筆 API 回應的用量（已去重）。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UsageRecord {
     pub source: Source,
@@ -102,6 +104,10 @@ pub struct UsageRecord {
     pub cost_usd: f64,
     /// 價格表找不到此模型，`cost_usd` 可能低估。
     pub pricing_missing: bool,
+    /// 計價用的原始資料。有值時伺服器以自己的價格表重新計算 `cost_usd`；
+    /// 舊版來源端不會送這個欄位，伺服器沿用它算好的費用。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pricing: Option<PricingInput>,
 }
 
 /// 用量加總。

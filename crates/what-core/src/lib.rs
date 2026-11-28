@@ -3,10 +3,14 @@
 pub mod blocks;
 pub mod filter;
 pub mod model;
+pub mod pricing_input;
 pub mod report;
 
 pub use filter::RecordFilter;
 pub use model::{Source, TokenCounts, UsageRecord, UsageTotals};
+pub use pricing_input::{
+    AntigravityPricingInput, ClaudePricingInput, CodexPricingInput, PricingInput,
+};
 pub use report::{Granularity, GroupSummary, ModelUsage, PeriodSummary};
 
 /// 測試用的紀錄建構函式，供本 crate 與下游 crate 的測試使用。
@@ -28,6 +32,7 @@ pub mod test_support {
             },
             cost_usd: cost,
             pricing_missing: false,
+            pricing: None,
         }
     }
 }

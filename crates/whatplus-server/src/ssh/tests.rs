@@ -85,6 +85,7 @@ fn record() -> UsageRecord {
         },
         cost_usd: 0.25,
         pricing_missing: false,
+        pricing: None,
     }
 }
 

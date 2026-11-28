@@ -6965,6 +6965,7 @@ version = "0.1.0"
 dependencies = [
  "jiff",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -6972,6 +6973,7 @@ name = "what-pricing"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "ccusage-adapter-codex",
  "ccusage-core",
  "ccusage-pricing-snapshots",
  "jiff",
@@ -6979,6 +6981,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "ureq",
+ "what-core",
 ]
 
 [[package]]

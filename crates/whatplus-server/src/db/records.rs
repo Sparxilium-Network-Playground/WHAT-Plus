@@ -133,6 +133,7 @@ impl Store {
                         },
                         cost_usd: r.get(11)?,
                         pricing_missing: r.get_bool(12)?,
+                        pricing: None,
                     },
                 })
             },
@@ -160,6 +161,7 @@ mod tests {
             },
             cost_usd: cost,
             pricing_missing: false,
+            pricing: None,
         }
     }
 

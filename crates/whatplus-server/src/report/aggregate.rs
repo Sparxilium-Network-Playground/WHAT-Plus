@@ -104,6 +104,7 @@ mod tests {
                 },
                 cost_usd: cost,
                 pricing_missing: false,
+                pricing: None,
             },
         }
     }

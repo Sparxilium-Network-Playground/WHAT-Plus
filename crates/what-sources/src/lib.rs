@@ -27,7 +27,17 @@ pub trait UsageSource: Send + Sync {
 
 /// 已讀入記憶體的原始用量，可用不同價格表反覆計價而不必重讀檔案。
 pub trait LoadedUsage: Send + Sync {
-    fn price(&self, pricing: &PricingTable) -> Vec<UsageRecord>;
+    /// 未計價的紀錄（`cost_usd` 為 0），每筆都附上計價用的 [`what_core::PricingInput`]。
+    fn records(&self) -> Vec<UsageRecord>;
+
+    /// 用 `pricing` 計價後的紀錄。
+    fn price(&self, pricing: &PricingTable) -> Vec<UsageRecord> {
+        let mut records = self.records();
+        for record in &mut records {
+            pricing.apply(record);
+        }
+        records
+    }
 
     /// 原始紀錄數（去重後、計價前）。
     fn len(&self) -> usize;
