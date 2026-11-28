@@ -35,7 +35,7 @@ whatplus-client ──Status/Schedules/...─────┘  ▲
 
 | Crate | 職責 |
 |---|---|
-| `what-core`、`what-sources`、`what-pricing` | 從 WHAT 複製：資料模型（含 `PricingInput`）、ccusage 轉接（只產生未計價的紀錄）、價格表與計價（`PricingTable::price`） |
+| `what-core`、`what-sources`、`what-pricing` | 從 WHAT 複製：資料模型（含 `PricingInput`）、ccusage 轉接（只產生未計價的紀錄）、價格表與計價（`PricingTable::price`）、列出與搜尋模型單價（`catalog.rs`，`PricingTable::search`） |
 | `whatplus-proto` | `Request` / `Response`、資料型別、封包（4 bytes 長度＋JSON，上限 16 MB） |
 | `whatplus-ssh` | 金鑰掃描／解析／產生（只支援 Ed25519）、指紋、IP 白名單、用戶端連線（TOFU） |
 | `whatplus-term` | 伺服器與來源端 TUI 共用的純文字繪製（GitStatus 風格） |
@@ -97,6 +97,8 @@ src/
 
 - 連線後第一個請求必須是 `Hello { protocol }`。伺服器接受 `MIN_PROTOCOL_VERSION..=PROTOCOL_VERSION`（目前 1–2）；新版來源端與客戶端送 2，舊版伺服器會拒絕。
 - 版本 2：`UsageRecord.pricing`（`PricingInput`，可省略）、`UploadState.latest_priced`、`GetPricing`／`SavePricingSettings`／`UpdatePricing`。版本 1 的來源端不送 `pricing`，伺服器保留它算好的費用。
+- `SearchPrices { query }` → `PriceList { models, total }`（2026-11-29 加入，沒有升版）：伺服器用 `what_pricing::PricingTable::search` 搜尋，最多 `PRICE_SEARCH_LIMIT`（100）筆，關鍵字最長 `PRICE_QUERY_MAX_CHARS`（100）字元。ccusage 的 `PricingMap` 沒有列舉模型的方法，模型名稱從它的 Debug 輸出取得（`what-pricing/src/catalog.rs`，有測試保護）。
+- 伺服器收到看不懂的請求（完整讀完但 JSON 解析失敗，例如較新的客戶端送來新的請求）時回 `Error`，不中斷連線。2026-11-29 之前的伺服器會直接斷線，所以仍要先升級伺服器。
 - `PricingInput` 欄位對應 ccusage 計價函式的輸入：Claude 的原始模型名稱、快取寫入 5 分鐘／1 小時拆分（ccusage 欄位不公開，從 Debug 輸出讀取，有測試保護）、`speed`、日誌的 `costUSD`；Codex 的含快取輸入總數、service tier 與來源端電腦的預設 tier；Antigravity 的 token（output 含思考 token）。
 - 角色檢查在 `api::allowed`；admin 公鑰只能在伺服器 TUI 管理（`admin_keys::require_agent`）。
 - 新增請求：`whatplus-proto::Request` 加一個變體 → `api::request_name` / `allowed` / `handle` → 補測試（`ssh/tests.rs` 是端到端範例）。不相容的變更要把 `PROTOCOL_VERSION` 加一。
@@ -150,6 +152,7 @@ Schema 版本 2 新增 `usage_record.pricing_json` 與 `server_setting`（版本
 - 本機三種工具的日誌改走新路徑（未計價紀錄＋`PricingTable::price`）後，每日費用與舊版（來源端計價）逐日完全相同。過程中發現 ccusage 只接受固定 3 位小數秒的時間字串，已改為固定格式並加測試。
 - 原生伺服器（Windows，不經 Docker）端到端：上傳 18,682 筆真實紀錄，全部由伺服器計價；2026-10（Asia/Taipei）總計 $249.62，與本機計算相同。「立即更新」實際下載 LiteLLM 價格表（4,964 個模型），重新計算 18,682 筆；重啟後載入已下載的版本且不重複計價。自動更新設定儲存後顯示下次時間，無效時間被拒絕。
 - 客戶端（背景截圖＋送點擊）：連線後「價格表」頁正確顯示狀態與自動更新設定；按「立即更新」下載成功並重新計算全部紀錄，狀態列顯示完成訊息。
+- 模型價格搜尋（2026-11-29，原生伺服器＋已下載的價格表）：空白搜尋列出 4,978 個模型中的前 100 個；`opus 4` 找到 99 個，`claude sonnet 4` 找到 70 個，`claude-sonnet-4`、`claude-sonnet-4-5` 排在供應商前綴的版本之前，Sonnet 4.5 顯示 $3／$15／$3.75／$0.30 與長上下文 $6／$22.50。
 - Docker（Docker Desktop）：重新建置兩個 image。新版來源端容器上傳 18,729 筆，全部由伺服器計價，2026-10 總計同樣是 $249.62。舊版來源端容器（0.1.0，協定 1）可以登入並上傳，紀錄保留來源端算的費用；換成新版 image 後第一次上傳重送全部紀錄，全部改由伺服器計價。客戶端在容器中「立即更新」成功（4,964 個模型，重新計算 37,463 筆），重啟容器後載入已下載的版本且不重複計價，記憶體約 27 MiB。
 
 **初版**
