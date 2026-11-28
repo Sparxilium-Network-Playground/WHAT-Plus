@@ -68,6 +68,21 @@ mod tests {
         assert!(end.is_none());
     }
 
+    /// 看不懂的請求整個被讀完，下一個封包仍可正常讀取（伺服器據此回錯誤而不斷線）。
+    #[tokio::test]
+    async fn unknown_request_keeps_stream_in_sync() {
+        let mut buf = Vec::new();
+        write_frame(&mut buf, &serde_json::json!({"type": "from_the_future"}))
+            .await
+            .unwrap();
+        write_frame(&mut buf, &Request::Status).await.unwrap();
+        let mut reader = &buf[..];
+        let first: Result<Option<Request>, _> = read_frame(&mut reader).await;
+        assert!(matches!(first, Err(FrameError::Json(_))));
+        let second: Option<Request> = read_frame(&mut reader).await.unwrap();
+        assert!(matches!(second, Some(Request::Status)));
+    }
+
     #[tokio::test]
     async fn rejects_oversized_length() {
         let buf = (u32::MAX).to_be_bytes();

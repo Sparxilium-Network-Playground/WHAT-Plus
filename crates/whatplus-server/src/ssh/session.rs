@@ -7,7 +7,7 @@ use std::time::Duration;
 use russh::ChannelStream;
 use russh::server::Msg;
 use whatplus_proto::{
-    MIN_PROTOCOL_VERSION, PROTOCOL_VERSION, Request, Response, read_frame, write_frame,
+    FrameError, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION, Request, Response, read_frame, write_frame,
 };
 
 use crate::api;
@@ -54,15 +54,30 @@ pub async fn serve(
     }
 
     loop {
-        let request =
-            match tokio::time::timeout(IDLE_TIMEOUT, read_frame::<_, Request>(&mut stream)).await {
-                Ok(Ok(Some(req))) => req,
-                Ok(Ok(None)) | Err(_) => break,
-                Ok(Err(e)) => {
-                    tracing::warn!(?peer, name = %who.name, "session error: {e}");
+        let request = match tokio::time::timeout(
+            IDLE_TIMEOUT,
+            read_frame::<_, Request>(&mut stream),
+        )
+        .await
+        {
+            Ok(Ok(Some(req))) => req,
+            Ok(Ok(None)) | Err(_) => break,
+            // 整個封包已讀完，只是看不懂（例如較新的客戶端送來新的請求）：回錯誤，連線繼續。
+            Ok(Err(FrameError::Json(e))) => {
+                tracing::warn!(name = %who.name, "unsupported request: {e}");
+                let reply = Response::error(
+                    "unsupported request; the server may be older than the client, update the server",
+                );
+                if write_frame(&mut stream, &reply).await.is_err() {
                     break;
                 }
-            };
+                continue;
+            }
+            Ok(Err(e)) => {
+                tracing::warn!(?peer, name = %who.name, "session error: {e}");
+                break;
+            }
+        };
         let name = api::request_name(&request);
         let started = std::time::Instant::now();
         let response = api::handle(&app, &who, request).await;
