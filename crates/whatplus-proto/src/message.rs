@@ -86,6 +86,8 @@ pub enum Request {
     SearchPrices {
         query: String,
     },
+    /// 除錯資料（伺服器狀態、價格表、各機器各模型的紀錄統計、最近的 log），純文字。
+    GetDiagnostics,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -145,6 +147,9 @@ pub enum Response {
         models: Vec<ModelPrice>,
         /// 符合條件的總數（可能多於回傳的筆數）。
         total: u64,
+    },
+    Diagnostics {
+        text: String,
     },
 }
 

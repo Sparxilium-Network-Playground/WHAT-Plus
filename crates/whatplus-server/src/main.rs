@@ -13,6 +13,7 @@ mod db;
 mod delivery;
 mod discord;
 mod hostkey;
+mod logbuf;
 mod pricing;
 mod report;
 mod sanitize;
@@ -61,12 +62,22 @@ fn main() -> ExitCode {
 }
 
 fn run_daemon(settings: Settings) -> ExitCode {
-    tracing_subscriber::fmt()
-        .with_env_filter(
+    use tracing_subscriber::prelude::*;
+    // stdout 給 docker logs；另一份不含色碼的留在記憶體，給管理客戶端匯出除錯資料。
+    tracing_subscriber::registry()
+        .with(
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| "info,russh=warn".into()),
         )
-        .with_ansi(std::io::IsTerminal::is_terminal(&std::io::stdout()))
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_ansi(std::io::IsTerminal::is_terminal(&std::io::stdout())),
+        )
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_ansi(false)
+                .with_writer(logbuf::LogBuffer),
+        )
         .init();
     let runtime = match tokio::runtime::Runtime::new() {
         Ok(rt) => rt,

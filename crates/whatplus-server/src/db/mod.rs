@@ -3,6 +3,7 @@
 //! daemon 與 admin TUI 是兩個 process，各自開一個連線；以 WAL、busy_timeout 與
 //! `BEGIN IMMEDIATE` 避免寫入衝突。設定變更經 [`Store::mutate`]，daemon 輪詢 revision 重新載入。
 
+mod diagnostics;
 mod keys;
 mod network;
 mod records;

@@ -253,6 +253,15 @@ async fn tofu_roles_and_upload() {
     };
     assert!(text.contains("desktop"), "{text}");
 
+    // 除錯資料包含各機器的紀錄統計，不含公鑰內容。
+    let Response::Diagnostics { text } = admin.request(Request::GetDiagnostics).await.unwrap()
+    else {
+        panic!()
+    };
+    assert!(text.contains("## Records by machine"), "{text}");
+    assert!(text.contains("desktop | claude-code |"), "{text}");
+    assert!(!text.contains("ssh-ed25519 AAAA"), "{text}");
+
     // 搜尋價格表；過長的關鍵字被拒絕。
     let Response::PriceList { models, total } = admin
         .request(Request::SearchPrices {
