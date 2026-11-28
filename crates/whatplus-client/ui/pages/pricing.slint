@@ -1,0 +1,99 @@
+// 價格表：伺服器用來計算費用的價格表、立即更新、每日自動更新。
+import { Theme } from "../theme.slint";
+import { Button, CheckBox, SpinBox } from "std-widgets.slint";
+import { PricingData, StatusBar } from "../state.slint";
+import { PageFrame, SectionHeader, FormRow, Panel, Hint } from "../widgets/common.slint";
+
+export component PricingPage inherits PageFrame {
+    title: @tr("Prices");
+    Hint {
+        text: @tr("The server calculates costs from this price list. Whenever the price list changes, the costs of all records are recalculated, including past reports.");
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Button {
+            text: @tr("Update now");
+            primary: true;
+            enabled: !StatusBar.busy;
+            clicked => { PricingData.update-now(); }
+        }
+        Button {
+            text: @tr("Refresh");
+            clicked => { PricingData.refresh(); }
+        }
+    }
+    Hint {
+        text: @tr("Downloads the latest LiteLLM price list from GitHub (raw.githubusercontent.com). The server must be able to reach that address. It may take up to a minute.");
+    }
+    Panel {
+        VerticalLayout {
+            padding: 12px;
+            spacing: 6px;
+            for row in PricingData.rows: HorizontalLayout {
+                spacing: 12px;
+                Text {
+                    width: 180px;
+                    text: row.key;
+                    color: Theme.text-muted;
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: row.value;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+    if PricingData.legacy-records > 0: Hint {
+        text: @tr("Some records came from older agents and keep the cost those agents calculated. Update those agents; their next upload adds the data the server needs.");
+    }
+
+    SectionHeader {
+        text: @tr("Automatic update");
+    }
+    FormRow {
+        label: @tr("Update daily");
+        CheckBox {
+            text: @tr("Download the latest price list every day");
+            checked <=> PricingData.auto-update;
+        }
+    }
+    FormRow {
+        label: @tr("Time");
+        hint: @tr("Server time zone");
+        SpinBox {
+            width: 90px;
+            minimum: 0;
+            maximum: 23;
+            enabled: PricingData.auto-update;
+            value <=> PricingData.hour;
+        }
+        Text {
+            text: ":";
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        SpinBox {
+            width: 90px;
+            minimum: 0;
+            maximum: 59;
+            enabled: PricingData.auto-update;
+            value <=> PricingData.minute;
+        }
+    }
+    Hint {
+        x: 16px;
+        text: @tr("Off by default: the server only contacts the price list website when you choose to. If an update fails, the server keeps using the current price list and tries again the next day.");
+    }
+    HorizontalLayout {
+        padding-left: 16px;
+        alignment: start;
+        Button {
+            text: @tr("Save");
+            enabled: !StatusBar.busy;
+            clicked => { PricingData.save(); }
+        }
+    }
+}

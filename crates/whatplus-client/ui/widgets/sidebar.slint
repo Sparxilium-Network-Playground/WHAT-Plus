@@ -56,6 +56,7 @@ export component Sidebar inherits Rectangle {
         NavItem { text: @tr("Send now"); page: Page.push; enabled: StatusBar.connected; }
         NavItem { text: @tr("Schedules"); page: Page.schedules; enabled: StatusBar.connected; }
         NavItem { text: @tr("Discord channels"); page: Page.destinations; enabled: StatusBar.connected; }
+        NavItem { text: @tr("Prices"); page: Page.pricing; enabled: StatusBar.connected; }
         Rectangle { height: 8px; }
         NavHeader { text: @tr("Sources"); }
         NavItem { text: @tr("Machines"); page: Page.machines; enabled: StatusBar.connected; }

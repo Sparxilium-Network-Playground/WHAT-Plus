@@ -262,7 +262,7 @@ pub struct PricingStatus {
     /// 最近一次更新嘗試（手動或自動）的時間與結果。
     pub last_attempt_at: Option<String>,
     pub last_result: Option<String>,
-    /// 下一次自動更新的時間（RFC 3339，伺服器時區）；自動更新關閉時為 `None`。
+    /// 下一次自動更新的時間（伺服器時區，`YYYY-MM-DD HH:MM`）；自動更新關閉時為 `None`。
     pub next_auto_update_at: Option<String>,
     /// 由伺服器計價的紀錄數。
     pub priced_records: u64,

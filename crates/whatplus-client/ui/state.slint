@@ -1,6 +1,6 @@
 // 前後端介面：每頁一個 global。Rust 只寫入已格式化好的字串。
 
-export enum Page { connection, status, push, schedules, destinations, machines, preferences }
+export enum Page { connection, status, push, schedules, destinations, pricing, machines, preferences }
 
 export global Nav {
     in-out property <Page> page: Page.connection;
@@ -126,6 +126,17 @@ export global DestData {
     callback test(int);
     callback toggle(int);
     callback delete(int);
+}
+
+export global PricingData {
+    in property <[KeyValueRow]> rows;
+    in property <int> legacy-records;
+    in-out property <bool> auto-update;
+    in-out property <int> hour: 4;
+    in-out property <int> minute: 0;
+    callback refresh();
+    callback save();
+    callback update-now();
 }
 
 export struct MachineRow {

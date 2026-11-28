@@ -320,3 +320,30 @@ msgstr "來源"
 
 msgid "Working…"
 msgstr "處理中…"
+
+msgid "Prices"
+msgstr "價格表"
+
+msgid "The server calculates costs from this price list. Whenever the price list changes, the costs of all records are recalculated, including past reports."
+msgstr "伺服器用這份價格表計算費用。價格表一有變動，所有紀錄（包括過去的報告期間）的費用都會重新計算。"
+
+msgid "Update now"
+msgstr "立即更新"
+
+msgid "Downloads the latest LiteLLM price list from GitHub (raw.githubusercontent.com). The server must be able to reach that address. It may take up to a minute."
+msgstr "從 GitHub（raw.githubusercontent.com）下載最新的 LiteLLM 價格表，伺服器要能連到這個網址。可能需要一分鐘左右。"
+
+msgid "Some records came from older agents and keep the cost those agents calculated. Update those agents; their next upload adds the data the server needs."
+msgstr "有些紀錄來自舊版來源端，沿用來源端自己算的費用。更新那些來源端後，下一次上傳就會補上伺服器計價需要的資料。"
+
+msgid "Automatic update"
+msgstr "自動更新"
+
+msgid "Update daily"
+msgstr "每天更新"
+
+msgid "Download the latest price list every day"
+msgstr "每天下載最新價格表"
+
+msgid "Off by default: the server only contacts the price list website when you choose to. If an update fails, the server keeps using the current price list and tries again the next day."
+msgstr "預設關閉：只有你要求時伺服器才會連到價格表網站。更新失敗時繼續使用目前的價格表，隔天再試。"

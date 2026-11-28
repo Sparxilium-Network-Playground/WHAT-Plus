@@ -26,7 +26,8 @@ pub fn status(app: &App) -> Result<PricingStatus, ApiError> {
         models,
         last_attempt_at: store.runtime_get(runtime::PRICING_LAST_ATTEMPT_AT)?,
         last_result: store.runtime_get(runtime::PRICING_LAST_RESULT)?,
-        next_auto_update_at: auto::next_run(&settings, &app.now()).map(|z| z.to_string()),
+        next_auto_update_at: auto::next_run(&settings, &app.now())
+            .map(|z| z.strftime("%Y-%m-%d %H:%M").to_string()),
         priced_records,
         legacy_records,
         timezone: app.settings.timezone_name.clone(),

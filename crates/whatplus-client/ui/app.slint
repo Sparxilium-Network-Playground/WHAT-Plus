@@ -8,11 +8,12 @@ import { StatusPage } from "pages/status.slint";
 import { PushPage } from "pages/push.slint";
 import { SchedulesPage } from "pages/schedules.slint";
 import { DestinationsPage } from "pages/destinations.slint";
+import { PricingPage } from "pages/pricing.slint";
 import { MachinesPage } from "pages/machines.slint";
 import { PreferencesPage } from "pages/preferences.slint";
 
 export { Theme }
-export { Page, Nav, StatusBar, CheckItem, Content, KeyValueRow, ConnData, StatusData, PushData, ScheduleRow, ScheduleData, DestinationRow, DestData, MachineRow, MachineData, Prefs } from "state.slint";
+export { Page, Nav, StatusBar, CheckItem, Content, KeyValueRow, ConnData, StatusData, PushData, ScheduleRow, ScheduleData, DestinationRow, DestData, PricingData, MachineRow, MachineData, Prefs } from "state.slint";
 
 export component AppWindow inherits Window {
     // 0 = 深色、1 = 淺色、2 = 跟隨系統
@@ -68,6 +69,7 @@ export component AppWindow inherits Window {
             if Nav.page == Page.push: PushPage { }
             if Nav.page == Page.schedules: SchedulesPage { }
             if Nav.page == Page.destinations: DestinationsPage { }
+            if Nav.page == Page.pricing: PricingPage { }
             if Nav.page == Page.machines: MachinesPage { }
             if Nav.page == Page.preferences: PreferencesPage { }
         }
