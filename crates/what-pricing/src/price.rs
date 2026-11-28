@@ -192,8 +192,11 @@ fn codex(c: &CodexPricingInput, timestamp: Timestamp, map: &PricingMap) -> Price
 // ───────────────────────────── Antigravity ─────────────────────────────
 
 /// 移植自 ccusage `calculate_antigravity_cost` / `missing_antigravity_pricing`（未公開）。
-/// 差異：`LoadedEntry` 不保留 API provider，改以模型名稱是否為 `gemini-*` 判斷是否嘗試 Google 前綴。
-/// 由於裸模型名稱永遠先試，只有在找不到時才會用到前綴。
+/// 差異：
+/// - `LoadedEntry` 不保留 API provider，改以模型名稱是否為 `gemini-*` 判斷是否嘗試 Google 前綴。
+/// - 先在所有候選名稱中找**完全相符**的價格，都沒有才做模糊比對。ccusage 對裸名稱直接模糊比對，
+///   新模型（例如 `gemini-4-hydrogen`）會對到其他平台的同名條目
+///   （`databricks/system.ai.gemini-4-hydrogen`），價格不對。
 fn antigravity(a: &AntigravityPricingInput, ts: TimestampMs, map: &PricingMap) -> Priced {
     let usage = TokenUsageRaw {
         input_tokens: a.input_tokens,
@@ -210,24 +213,27 @@ fn antigravity(a: &AntigravityPricingInput, ts: TimestampMs, map: &PricingMap) -
         .saturating_add(usage.cache_read_input_tokens);
     let model = a.model.as_str();
     let candidates = antigravity_model_candidates(model);
+    let at = |c: &String| {
+        ccusage_core::calculate_cost_for_usage_at(
+            Some(c),
+            usage,
+            None,
+            Some(ts),
+            CostMode::Calculate,
+            Some(map),
+        )
+    };
     let cost = if gemini_flash_pricing_alias(model).is_some() {
         candidates
             .iter()
             .find_map(|c| find_exact_pricing_with_alias(map, c))
             .map(|p| ccusage_core::calculate_cost_from_pricing(usage, p))
     } else {
-        candidates.iter().find_map(|c| {
-            map.find(c).map(|_| {
-                ccusage_core::calculate_cost_for_usage_at(
-                    Some(c),
-                    usage,
-                    None,
-                    Some(ts),
-                    CostMode::Calculate,
-                    Some(map),
-                )
-            })
-        })
+        candidates
+            .iter()
+            .find(|c| map.find_exact(c).is_some())
+            .or_else(|| candidates.iter().find(|c| map.find(c).is_some()))
+            .map(at)
     };
     Priced {
         cost_usd: cost.unwrap_or(0.0),
@@ -387,6 +393,45 @@ mod tests {
         );
         assert_eq!(priced.cost_usd, 0.0);
         assert!(priced.pricing_missing);
+    }
+
+    /// 新的 Gemini 模型要用 Google 自己的價格（`gemini/…`），不能模糊對到其他平台的同名條目
+    /// （例如 `databricks/system.ai.gemini-4-hydrogen`）。
+    #[test]
+    fn antigravity_prefers_exact_google_entry() {
+        // 內嵌快照只保留 Claude／OpenAI；Gemini 的價格要下載後才有，所以用完整的 LiteLLM 檔案。
+        let dir = tempfile::tempdir().unwrap();
+        crate::store_update(
+            dir.path(),
+            include_str!("../../../vendor/pricing/litellm-pricing.json"),
+            "https://example.test",
+            ts(),
+        )
+        .unwrap();
+        let table = PricingTable::load(dir.path());
+        assert!(table.has_model("databricks/system.ai.gemini-4-hydrogen"));
+        let price = |model: &str| {
+            table.price(
+                &PricingInput::Antigravity(AntigravityPricingInput {
+                    model: model.into(),
+                    input_tokens: 1_000_000,
+                    output_tokens: 1_000_000,
+                    cache_creation_input_tokens: 0,
+                    cache_read_input_tokens: 0,
+                }),
+                ts(),
+            )
+        };
+        let bare = price("gemini-4-hydrogen");
+        let google = price("gemini/gemini-4-hydrogen");
+        assert!(!bare.pricing_missing);
+        assert!(google.cost_usd > 0.0);
+        assert!(
+            (bare.cost_usd - google.cost_usd).abs() < 1e-9,
+            "{} vs {}",
+            bare.cost_usd,
+            google.cost_usd
+        );
     }
 
     #[test]
