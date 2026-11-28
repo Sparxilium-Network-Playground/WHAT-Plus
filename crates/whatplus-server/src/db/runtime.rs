@@ -15,6 +15,14 @@ pub const LAST_REPORT_AT: &str = "report.last_at";
 pub const LAST_REPORT_RESULT: &str = "report.last_result";
 /// 最近一次被 IP 白名單拒絕的位址與時間。
 pub const LAST_REFUSED: &str = "ssh.last_refused";
+/// 使用中的價格表（說明文字）。
+pub const PRICING_SOURCE: &str = "pricing.source";
+/// 上次重新計價時的價格表識別字串；與目前不同時重新計價。
+pub const PRICING_TABLE_ID: &str = "pricing.table_id";
+pub const PRICING_LAST_ATTEMPT_AT: &str = "pricing.last_attempt_at";
+pub const PRICING_LAST_RESULT: &str = "pricing.last_result";
+/// 自動更新最近一次處理的觸發時間。
+pub const PRICING_LAST_AUTO_DUE: &str = "pricing.last_auto_due";
 
 impl Store {
     pub fn runtime_get(&self, key: &str) -> Result<Option<String>> {

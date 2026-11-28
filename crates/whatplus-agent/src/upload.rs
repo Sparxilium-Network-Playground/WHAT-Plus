@@ -1,5 +1,8 @@
 //! 上傳：連線 → 詢問伺服器最新一筆的時間 → 送出之後（含重疊區間）的紀錄。
 //!
+//! 以「最新一筆附有計價資料的紀錄」為準：伺服器上還有舊版來源端上傳的紀錄時，
+//! 第一次上傳會全部重送，讓伺服器補上計價資料。
+//!
 //! 伺服器以紀錄內容去重，所以重疊區間重送不會重複計算；伺服器資料庫重建時會自動全部重送。
 
 use std::sync::Arc;
@@ -62,7 +65,7 @@ pub async fn run_once(config: &AgentConfig, full: bool) -> Result<UploadSummary>
         Connection::connect(options(config, key, config.server_fingerprint.clone())).await?;
 
     let latest = match conn.request(Request::UploadState).await? {
-        Response::UploadState { latest, .. } => latest,
+        Response::UploadState { latest_priced, .. } => latest_priced,
         other => return Err(unexpected(other).into()),
     };
     let since: Option<Timestamp> = if full {

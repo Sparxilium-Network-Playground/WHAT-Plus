@@ -6,7 +6,9 @@ use std::time::Duration;
 
 use russh::ChannelStream;
 use russh::server::Msg;
-use whatplus_proto::{PROTOCOL_VERSION, Request, Response, read_frame, write_frame};
+use whatplus_proto::{
+    MIN_PROTOCOL_VERSION, PROTOCOL_VERSION, Request, Response, read_frame, write_frame,
+};
 
 use crate::api;
 use crate::app::App;
@@ -24,11 +26,11 @@ pub async fn serve(
 ) {
     match tokio::time::timeout(HELLO_TIMEOUT, read_frame::<_, Request>(&mut stream)).await {
         Ok(Ok(Some(Request::Hello { client, protocol }))) => {
-            if protocol != PROTOCOL_VERSION {
+            if !(MIN_PROTOCOL_VERSION..=PROTOCOL_VERSION).contains(&protocol) {
                 let _ = write_frame(
                     &mut stream,
                     &Response::error(format!(
-                        "protocol version {protocol} is not supported (server uses {PROTOCOL_VERSION}); update the client"
+                        "protocol version {protocol} is not supported (server supports {MIN_PROTOCOL_VERSION}-{PROTOCOL_VERSION}); update the client"
                     )),
                 )
                 .await;

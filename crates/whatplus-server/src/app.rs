@@ -8,11 +8,13 @@ use crate::auth::AuthHolder;
 use crate::config::Settings;
 use crate::db::Store;
 use crate::discord::Discord;
+use crate::pricing::Pricing;
 
 pub struct App {
     pub store: Arc<Store>,
     pub auth: Arc<AuthHolder>,
     pub discord: Discord,
+    pub pricing: Arc<Pricing>,
     pub settings: Settings,
     pub host_fingerprint: String,
 }

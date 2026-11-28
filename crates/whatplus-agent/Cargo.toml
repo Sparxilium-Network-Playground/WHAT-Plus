@@ -13,7 +13,6 @@ path = "src/main.rs"
 [dependencies]
 what-core.workspace = true
 what-sources.workspace = true
-what-pricing.workspace = true
 whatplus-proto.workspace = true
 whatplus-ssh.workspace = true
 whatplus-term.workspace = true

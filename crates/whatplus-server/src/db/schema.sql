@@ -43,6 +43,8 @@ CREATE TABLE IF NOT EXISTS usage_record (
     reasoning       INTEGER NOT NULL,
     cost_usd        REAL    NOT NULL,
     pricing_missing INTEGER NOT NULL,
+    -- 計價用的原始資料（JSON）。NULL 表示舊版來源端上傳，cost_usd 是來源端算的。
+    pricing_json    TEXT,
     PRIMARY KEY (agent_id, record_key)
 );
 CREATE INDEX IF NOT EXISTS usage_record_ts ON usage_record (ts_ms);
@@ -79,6 +81,13 @@ CREATE TABLE IF NOT EXISTS schedule_run (
     last_due_at TEXT NOT NULL,
     last_run_at TEXT NOT NULL,
     result      TEXT NOT NULL
+);
+
+-- 由管理客戶端修改的伺服器設定（key/value，value 為 JSON）。
+CREATE TABLE IF NOT EXISTS server_setting (
+    key        TEXT PRIMARY KEY,
+    value      TEXT NOT NULL,
+    updated_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS runtime_status (

@@ -8,6 +8,7 @@ mod network;
 mod records;
 mod reports;
 pub mod runtime;
+pub mod settings;
 pub mod sql;
 
 use std::path::Path;
@@ -20,7 +21,7 @@ pub use records::StoredRecord;
 use sql::Conn;
 
 /// 資料庫 schema 版本（`PRAGMA user_version`）。變更 schema 時加一並寫升級步驟。
-pub const SCHEMA_VERSION: i64 = 1;
+pub const SCHEMA_VERSION: i64 = 2;
 
 pub struct Store {
     conn: Mutex<Conn>,
@@ -62,6 +63,7 @@ impl Store {
                  upgrade the server instead of downgrading"
             );
         }
+        migrate(&conn, version)?;
         conn.execute_batch(include_str!("schema.sql"))?;
         conn.execute_batch(&format!("PRAGMA user_version = {SCHEMA_VERSION}"))?;
         Ok(Self {
@@ -97,6 +99,14 @@ impl Store {
     }
 }
 
+/// 舊版資料庫的升級步驟。新資料庫（version 0）由 schema.sql 直接建立最新結構。
+fn migrate(conn: &Conn, version: i64) -> Result<()> {
+    if version == 1 {
+        conn.execute_batch("ALTER TABLE usage_record ADD COLUMN pricing_json TEXT;")?;
+    }
+    Ok(())
+}
+
 pub(crate) fn now_rfc3339() -> String {
     let now = jiff::Timestamp::now();
     now.round(jiff::Unit::Second).unwrap_or(now).to_string()
@@ -110,3 +120,37 @@ fn restrict_permissions(path: &Path) {
 
 #[cfg(not(unix))]
 fn restrict_permissions(_path: &Path) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 版本 1 的資料庫（沒有 pricing_json 欄位）升級後，舊紀錄保留、新欄位可用。
+    #[test]
+    fn upgrades_version_1_database() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("old.db");
+        {
+            let conn = Conn::open(&path).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE usage_record (
+                    agent_id INTEGER NOT NULL, record_key TEXT NOT NULL, ts_ms INTEGER NOT NULL,
+                    source TEXT NOT NULL, model TEXT NOT NULL, project TEXT NOT NULL,
+                    session_id TEXT NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL,
+                    cache_creation INTEGER NOT NULL, cache_read INTEGER NOT NULL,
+                    reasoning INTEGER NOT NULL, cost_usd REAL NOT NULL,
+                    pricing_missing INTEGER NOT NULL, PRIMARY KEY (agent_id, record_key));
+                 INSERT INTO usage_record VALUES (1, 'k', 0, 'codex', 'gpt-5', 'p', 's',
+                    1, 1, 0, 0, 0, 1.5, 0);
+                 PRAGMA user_version = 1;",
+            )
+            .unwrap();
+        }
+        let store = Store::open(&path).unwrap();
+        assert_eq!(store.pricing_counts().unwrap(), (0, 1));
+        // 再開一次不會重複升級。
+        drop(store);
+        let store = Store::open(&path).unwrap();
+        assert_eq!(store.pricing_counts().unwrap(), (0, 1));
+    }
+}

@@ -1,9 +1,10 @@
-//! 讀取本機用量（透過 what-sources / ccusage）並計價。
+//! 讀取本機用量（透過 what-sources / ccusage）。
+//!
+//! 來源端不計價：每筆紀錄附上計價用的原始資料，由伺服器用它的價格表計算費用。
 
 use anyhow::Result;
 use jiff::Timestamp;
 use what_core::UsageRecord;
-use what_pricing::PricingTable;
 
 /// 每個來源讀取的結果摘要（給 TUI 顯示）。
 #[derive(Debug, Clone)]
@@ -22,7 +23,6 @@ pub fn load_all() -> (Vec<UsageRecord>, Vec<SourceSummary>) {
             "could not copy {failed} Antigravity database file(s); they will be retried"
         );
     }
-    let pricing = PricingTable::embedded();
     let mut records = Vec::new();
     let mut summaries = Vec::new();
     for source in what_sources::all_sources() {
@@ -31,7 +31,7 @@ pub fn load_all() -> (Vec<UsageRecord>, Vec<SourceSummary>) {
             .iter()
             .map(|d| d.display().to_string())
             .collect();
-        let result: Result<Vec<UsageRecord>> = source.load().map(|loaded| loaded.price(&pricing));
+        let result: Result<Vec<UsageRecord>> = source.load().map(|loaded| loaded.records());
         let summary = match result {
             Ok(mut list) => {
                 let n = list.len();

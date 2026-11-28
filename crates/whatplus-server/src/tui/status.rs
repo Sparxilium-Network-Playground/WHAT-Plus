@@ -28,6 +28,12 @@ pub fn screen(term: &mut Term, ctx: &Ctx) -> Result<()> {
         format!(" Allowlist:        {}", s.allowed_networks()?.join(", ")),
         format!(" Last refused:     {}", get(runtime::LAST_REFUSED)),
         format!(" Usage records:    {}", s.record_count()?),
+        format!(" Prices:           {}", get(runtime::PRICING_SOURCE)),
+        format!(
+            " Last price update: {} {}",
+            get(runtime::PRICING_LAST_ATTEMPT_AT),
+            get(runtime::PRICING_LAST_RESULT)
+        ),
         format!(
             " Last report:      {} {}",
             get(runtime::LAST_REPORT_AT),

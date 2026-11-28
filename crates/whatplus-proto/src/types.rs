@@ -212,3 +212,61 @@ pub struct ServerStatus {
     pub last_report_at: Option<String>,
     pub last_report_result: Option<String>,
 }
+
+/// 價格表自動更新設定。時間以伺服器時區解讀。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PricingSettings {
+    /// 每天在 `hour:minute` 自動下載最新價格表。預設關閉：伺服器只在手動更新時連到價格表網站。
+    pub auto_update: bool,
+    pub hour: u8,
+    pub minute: u8,
+}
+
+impl Default for PricingSettings {
+    fn default() -> Self {
+        Self {
+            auto_update: false,
+            hour: 4,
+            minute: 0,
+        }
+    }
+}
+
+impl PricingSettings {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.hour > 23 || self.minute > 59 {
+            return Err("time must be within 00:00-23:59".into());
+        }
+        Ok(())
+    }
+}
+
+/// 伺服器使用中的價格表。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PricingSource {
+    /// 伺服器程式內建的價格表（建置時的版本）。
+    Embedded,
+    /// 從價格表網站下載的版本。
+    Downloaded,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PricingStatus {
+    pub settings: PricingSettings,
+    pub source: PricingSource,
+    /// 下載的時間（RFC 3339）；內建價格表為 `None`。
+    pub fetched_at: Option<String>,
+    /// 價格表中的模型數；內建價格表為 `None`。
+    pub models: Option<u64>,
+    /// 最近一次更新嘗試（手動或自動）的時間與結果。
+    pub last_attempt_at: Option<String>,
+    pub last_result: Option<String>,
+    /// 下一次自動更新的時間（RFC 3339，伺服器時區）；自動更新關閉時為 `None`。
+    pub next_auto_update_at: Option<String>,
+    /// 由伺服器計價的紀錄數。
+    pub priced_records: u64,
+    /// 舊版來源端上傳、沿用來源端費用的紀錄數。來源端更新後重新上傳就會變成伺服器計價。
+    pub legacy_records: u64,
+    pub timezone: String,
+}

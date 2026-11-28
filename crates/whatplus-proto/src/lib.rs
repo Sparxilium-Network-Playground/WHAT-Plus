@@ -15,7 +15,12 @@ pub use types::*;
 pub const SUBSYSTEM: &str = "whatplus";
 
 /// 協定版本；不相容的變更要加一。
-pub const PROTOCOL_VERSION: u32 = 1;
+///
+/// 2：紀錄附上計價資料（`UsageRecord::pricing`），費用改由伺服器計算；新增價格表請求。
+pub const PROTOCOL_VERSION: u32 = 2;
+
+/// 伺服器仍接受的最舊版本。版本 1 的來源端上傳自己算好的費用，伺服器照收。
+pub const MIN_PROTOCOL_VERSION: u32 = 1;
 
 /// 預設 SSH port。
 pub const DEFAULT_PORT: u16 = 33445;

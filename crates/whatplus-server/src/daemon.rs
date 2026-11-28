@@ -10,6 +10,7 @@ use crate::auth::{AuthHolder, AuthSnapshot};
 use crate::config::Settings;
 use crate::db::{Store, now_rfc3339, runtime};
 use crate::discord::Discord;
+use crate::pricing::{self, Pricing};
 use crate::{hostkey, scheduler, ssh};
 
 pub async fn run(settings: Settings) -> Result<()> {
@@ -31,16 +32,28 @@ pub async fn run(settings: Settings) -> Result<()> {
     let token_for_identify = token.as_ref().ok().cloned();
     let discord = Discord::new(token, store.clone());
     let interval = Duration::from_millis(settings.reload_interval_ms.max(1000));
+    let pricing = Arc::new(Pricing::load(&settings.pricing_dir));
+    tracing::info!("prices: {}", pricing::describe(pricing.table().origin()));
     let app = Arc::new(App {
         store: store.clone(),
         auth: auth.clone(),
         discord,
+        pricing: pricing.clone(),
         settings,
         host_fingerprint,
     });
 
     tokio::spawn(auth.poll(store.clone(), interval));
     tokio::spawn(scheduler::run(app.clone()));
+    tokio::spawn(pricing::auto::run(app.clone()));
+    {
+        let store = store.clone();
+        tokio::spawn(async move {
+            if let Err(e) = pricing.reprice_if_changed(&store).await {
+                tracing::warn!("recalculating costs failed: {e:#}");
+            }
+        });
+    }
     {
         let app = app.clone();
         tokio::spawn(async move { app.discord.ensure_identified(token_for_identify).await });

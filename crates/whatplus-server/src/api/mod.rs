@@ -1,6 +1,7 @@
 //! 請求處理。依連線公鑰的角色決定可執行的請求（agent 只能上傳）。
 
 mod admin_keys;
+mod admin_pricing;
 mod admin_reports;
 mod agent;
 
@@ -31,6 +32,9 @@ pub fn request_name(req: &Request) -> &'static str {
         Request::DeleteSchedule { .. } => "delete_schedule",
         Request::PreviewReport { .. } => "preview_report",
         Request::SendReport { .. } => "send_report",
+        Request::GetPricing => "get_pricing",
+        Request::SavePricingSettings { .. } => "save_pricing_settings",
+        Request::UpdatePricing => "update_pricing",
     }
 }
 
@@ -81,6 +85,9 @@ pub async fn handle(app: &App, who: &Identity, req: Request) -> Response {
             destination_ids,
             language,
         } => admin_reports::send(app, range, content, &destination_ids, language).await,
+        Request::GetPricing => admin_pricing::get(app),
+        Request::SavePricingSettings { settings } => admin_pricing::save_settings(app, settings),
+        Request::UpdatePricing => admin_pricing::update_now(app).await,
     };
     result.unwrap_or_else(|e| e.into_response())
 }

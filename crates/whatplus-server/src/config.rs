@@ -19,6 +19,8 @@ pub struct Settings {
     pub port: u16,
     pub database: PathBuf,
     pub host_key: PathBuf,
+    /// 下載的價格表（預設是資料庫所在目錄下的 `pricing/`）。
+    pub pricing_dir: PathBuf,
     /// 伺服器 TUI 掃描公鑰的預設目錄。
     pub keys_dir: PathBuf,
     pub discord_token_file: PathBuf,
@@ -56,6 +58,11 @@ impl Settings {
             );
         }
 
+        let database: PathBuf = get("database", "/data/whatplus.db").into();
+        let default_pricing = database
+            .parent()
+            .unwrap_or(Path::new("/data"))
+            .join("pricing");
         let timezone_name = get("timezone", "UTC");
         let timezone = TimeZone::get(&timezone_name)
             .with_context(|| format!("timezone: unknown time zone {timezone_name}"))?;
@@ -64,7 +71,11 @@ impl Settings {
             port: get("ssh.port", &whatplus_proto::DEFAULT_PORT.to_string())
                 .parse()
                 .context("ssh.port must be a port number")?,
-            database: get("database", "/data/whatplus.db").into(),
+            pricing_dir: map
+                .get("pricing.dir")
+                .map(PathBuf::from)
+                .unwrap_or(default_pricing),
+            database,
             host_key: get("hostKey", "/data/ssh_host_ed25519_key").into(),
             keys_dir: get("keys.dir", "/keys").into(),
             discord_token_file: get("discord.token", "/run/secrets/discord-token").into(),

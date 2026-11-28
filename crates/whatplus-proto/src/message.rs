@@ -74,6 +74,13 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         language: Option<Language>,
     },
+    /// 價格表狀態與自動更新設定。
+    GetPricing,
+    SavePricingSettings {
+        settings: PricingSettings,
+    },
+    /// 立即下載最新價格表並重新計算所有紀錄的費用。回傳更新後的狀態。
+    UpdatePricing,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -99,6 +106,10 @@ pub enum Response {
     UploadState {
         latest: Option<Timestamp>,
         records: u64,
+        /// 最新一筆附有計價資料的紀錄時間。來源端從這裡往後重送，
+        /// 舊版來源端上傳的紀錄就會被補上計價資料。舊版伺服器沒有這個欄位。
+        #[serde(default)]
+        latest_priced: Option<Timestamp>,
     },
     Status {
         status: ServerStatus,
@@ -121,6 +132,9 @@ pub enum Response {
     /// 每個目的地的發送結果。
     Sent {
         results: Vec<String>,
+    },
+    Pricing {
+        status: PricingStatus,
     },
 }
 

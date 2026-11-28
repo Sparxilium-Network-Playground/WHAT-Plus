@@ -45,6 +45,7 @@ into_value! {
     String => |v| Value::String(v),
     &String => |v| Value::String(v.clone()),
     Option<&str> => |v| v.map(|s| Value::String(s.to_string())).unwrap_or(Value::Null),
+    Option<String> => |v| v.map(Value::String).unwrap_or(Value::Null),
 }
 
 #[macro_export]

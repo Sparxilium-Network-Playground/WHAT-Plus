@@ -48,6 +48,9 @@ async fn start(store: Arc<Store>) -> Fixture {
         store: store.clone(),
         auth: Arc::new(AuthHolder::new(AuthSnapshot::load(&store).unwrap())),
         discord: Discord::new(Err(anyhow::anyhow!("no token in tests")), store.clone()),
+        pricing: Arc::new(crate::pricing::Pricing::load(std::path::Path::new(
+            "/nonexistent-whatplus-pricing",
+        ))),
         settings,
         host_fingerprint: host_fp.clone(),
     });
@@ -86,6 +89,28 @@ fn record() -> UsageRecord {
         cost_usd: 0.25,
         pricing_missing: false,
         pricing: None,
+    }
+}
+
+fn priced_record() -> UsageRecord {
+    UsageRecord {
+        model: "claude-sonnet-4-5".into(),
+        session_id: "s2".into(),
+        // 來源端宣稱的費用會被伺服器重新計算取代。
+        cost_usd: 999.0,
+        pricing: Some(what_core::PricingInput::Claude(
+            what_core::ClaudePricingInput {
+                model: Some("claude-sonnet-4-5".into()),
+                input_tokens: 1000,
+                output_tokens: 500,
+                cache_creation_input_tokens: 0,
+                cache_read_input_tokens: 0,
+                cache_creation_split: None,
+                speed: None,
+                log_cost_usd: None,
+            },
+        )),
+        ..record()
     }
 }
 
@@ -157,12 +182,43 @@ async fn tofu_roles_and_upload() {
         .await
         .unwrap();
     match agent.request(Request::UploadState).await.unwrap() {
-        Response::UploadState { records, latest } => {
+        Response::UploadState {
+            records,
+            latest,
+            latest_priced,
+        } => {
             assert_eq!(records, 1);
             assert!(latest.is_some());
+            assert!(latest_priced.is_none());
         }
         other => panic!("{other:?}"),
     }
+
+    // 附有計價資料的紀錄：伺服器自己計價，不採用來源端送來的費用。
+    agent
+        .request(Request::Upload {
+            records: vec![priced_record()],
+        })
+        .await
+        .unwrap();
+    match agent.request(Request::UploadState).await.unwrap() {
+        Response::UploadState { latest_priced, .. } => assert!(latest_priced.is_some()),
+        other => panic!("{other:?}"),
+    }
+    let stored = f
+        .store
+        .records_between(
+            jiff::Timestamp::UNIX_EPOCH,
+            "2100-01-01T00:00:00Z".parse().unwrap(),
+        )
+        .unwrap();
+    let server_priced = stored
+        .iter()
+        .find(|r| r.record.model == "claude-sonnet-4-5")
+        .unwrap();
+    assert!(server_priced.record.cost_usd > 0.0);
+    assert_ne!(server_priced.record.cost_usd, 999.0);
+    assert!(!server_priced.record.pricing_missing);
     assert!(agent.request(Request::ListKeys).await.is_err());
     agent.close().await;
 
@@ -181,7 +237,7 @@ async fn tofu_roles_and_upload() {
             .is_err()
     );
     let desktop = keys.iter().find(|k| k.name == "desktop").unwrap();
-    assert_eq!(desktop.record_count, 1);
+    assert_eq!(desktop.record_count, 2);
 
     // 預覽報告包含機器名稱。
     let Response::Preview { text } = admin

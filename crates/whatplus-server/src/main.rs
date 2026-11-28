@@ -13,6 +13,7 @@ mod db;
 mod delivery;
 mod discord;
 mod hostkey;
+mod pricing;
 mod report;
 mod sanitize;
 mod scheduler;
