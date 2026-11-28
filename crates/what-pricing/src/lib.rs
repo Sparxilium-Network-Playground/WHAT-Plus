@@ -83,6 +83,23 @@ pub fn install_embedded_snapshots() {
     });
 }
 
+/// 內嵌價格快照的識別字串（內容的 FNV-1a 雜湊）。換了快照就會不同，
+/// 伺服器據此判斷升級後是否要重新計價。
+pub fn embedded_snapshot_id() -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for bytes in [
+        ccusage_pricing_snapshots::LITELLM_PRICING,
+        ccusage_pricing_snapshots::MODELS_DEV_PRICING,
+        ccusage_pricing_snapshots::MODELS_DEV_CATALOG_RULES,
+    ] {
+        for b in bytes {
+            hash ^= u64::from(*b);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    format!("{hash:016x}")
+}
+
 impl PricingTable {
     /// 只使用內嵌快照。
     pub fn embedded() -> Self {

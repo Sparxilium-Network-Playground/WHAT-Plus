@@ -25,7 +25,12 @@ pub struct Pricing {
 /// 價格表的識別字串，用來判斷是否需要重新計價。
 fn table_id(table: &PricingTable) -> String {
     match table.origin() {
-        PricingOrigin::Embedded => format!("built-in:{}", env!("CARGO_PKG_VERSION")),
+        // 伺服器程式附帶的快照可能在同一個版本號內更新，所以加上內容雜湊。
+        PricingOrigin::Embedded => format!(
+            "built-in:{}:{}",
+            env!("CARGO_PKG_VERSION"),
+            what_pricing::embedded_snapshot_id()
+        ),
         PricingOrigin::Updated { fetched_at, .. } => format!("downloaded:{fetched_at}"),
     }
 }

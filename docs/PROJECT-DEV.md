@@ -15,7 +15,7 @@ cargo fmt --all
 cargo build --release -p whatplus-client
 ```
 
-- 價格快照：`.cargo/config.toml` 把 `CCUSAGE_PRICING_JSON_PATH` 指向 `vendor/pricing/litellm-pricing.json`，建置時不連網。
+- 價格快照：`.cargo/config.toml` 把 `CCUSAGE_PRICING_JSON_PATH` 指向 `vendor/pricing/litellm-pricing.json`（LiteLLM 原始檔，2026-11-28 下載），建置時不連網。ccusage 打包時只保留 Claude／OpenAI 系列；Gemini 等其他模型的內建價格來自 ccusage 自帶的 models.dev 快照，較新的模型（例如 `gemini-4-hydrogen`）要「立即更新」下載價格表後才有價格。更新這個檔案：把伺服器下載的 `pricing/litellm-pricing.json` 複製過來即可。
 - Docker image：`docker build --target server .`、`docker build --target agent .`（同一個 `Dockerfile`）。
 - russh 使用 `ring` 後端（`default-features = false`）。預設的 aws-lc-sys 在 Windows 需要 NASM，無法建置。
 - SQLite 使用 `sqlite` crate，不用 rusqlite。ccusage 的 Antigravity adapter 已經連結 `sqlite3`，同一個 workspace 只能有一個連結 `sqlite3` 的套件。`whatplus-server/src/db/sql.rs` 是它的薄包裝。
@@ -53,7 +53,7 @@ whatplus-client ──Status/Schedules/...─────┘  ▲
 | `ssh/` | `mod.rs`：自己 accept TCP，**握手前**檢查白名單與「至少一把 admin」；`handler.rs`：russh Handler；`session.rs`：一問一答迴圈 |
 | `api/` | 請求處理，依角色限制（agent 只能 `Upload` / `UploadState`） |
 | `report/` | `period`（期間與排程時間）、`aggregate`（彙總）、`format`（en / zh-TW 措辭，產生 `Card`）、`card`（報告卡片：標題、說明、欄位、顏色；`fit()` 套用 Discord embed 長度上限，`to_text()` 給客戶端預覽）。報告以一則 embed 發送，Bot 需要 Embed Links 權限 |
-| `pricing/` | 伺服器計價。`mod.rs`：目前的價格表（`RwLock<Arc<PricingTable>>`），上傳時 `price_records`；`update` 下載 LiteLLM 價格表（`what_pricing::fetch_update`，存到 `pricing.dir`，預設資料庫旁的 `pricing/`）後換表並 `reprice_all`；啟動時價格表識別字串（`built-in:<版本>`／`downloaded:<時間>`）與 `runtime_status` 不同就重新計價。`auto.rs`：每分鐘檢查每日自動更新（設定存在 `server_setting`，預設關閉；設定儲存前的觸發時間不算） |
+| `pricing/` | 伺服器計價。`mod.rs`：目前的價格表（`RwLock<Arc<PricingTable>>`），上傳時 `price_records`；`update` 下載 LiteLLM 價格表（`what_pricing::fetch_update`，存到 `pricing.dir`，預設資料庫旁的 `pricing/`）後換表並 `reprice_all`；啟動時價格表識別字串（`built-in:<版本>:<快照雜湊>`／`downloaded:<時間>`）與 `runtime_status` 不同就重新計價；快照雜湊來自 `what_pricing::embedded_snapshot_id`，同一版本號換了內建價格表也會重新計價。`auto.rs`：每分鐘檢查每日自動更新（設定存在 `server_setting`，預設關閉；設定儲存前的觸發時間不算） |
 | `delivery`、`scheduler` | 產生並發送報告；排程每 30 秒檢查。手動推送可用 `SendReport.language` 覆蓋各頻道的語言（`None`＝各頻道自己的語言，欄位可省略以相容舊客戶端） |
 | `discord/` | REST（列出 Server／頻道、發 embed 訊息，`allowed_mentions` 為空）；`gateway` 只在第一次啟動時 Identify 一次 |
 | `sanitize` | 資料值進 Discord 前：移除控制字元與 bidi 控制字元、跳脫 Markdown、中和 `@`、截斷 |
@@ -99,7 +99,7 @@ src/
 - 版本 2：`UsageRecord.pricing`（`PricingInput`，可省略）、`UploadState.latest_priced`、`GetPricing`／`SavePricingSettings`／`UpdatePricing`。版本 1 的來源端不送 `pricing`，伺服器保留它算好的費用。
 - `SearchPrices { query }` → `PriceList { models, total }`（2026-11-29 加入，沒有升版）：伺服器用 `what_pricing::PricingTable::search` 搜尋，最多 `PRICE_SEARCH_LIMIT`（100）筆，關鍵字最長 `PRICE_QUERY_MAX_CHARS`（100）字元。ccusage 的 `PricingMap` 沒有列舉模型的方法，模型名稱從它的 Debug 輸出取得（`what-pricing/src/catalog.rs`，有測試保護）。
 - 伺服器收到看不懂的請求（完整讀完但 JSON 解析失敗，例如較新的客戶端送來新的請求）時回 `Error`，不中斷連線。2026-11-29 之前的伺服器會直接斷線，所以仍要先升級伺服器。
-- `PricingInput` 欄位對應 ccusage 計價函式的輸入：Claude 的原始模型名稱、快取寫入 5 分鐘／1 小時拆分（ccusage 欄位不公開，從 Debug 輸出讀取，有測試保護）、`speed`、日誌的 `costUSD`；Codex 的含快取輸入總數、service tier 與來源端電腦的預設 tier；Antigravity 的 token（output 含思考 token）。
+- `PricingInput` 欄位對應 ccusage 計價函式的輸入：Claude 的原始模型名稱、快取寫入 5 分鐘／1 小時拆分（ccusage 欄位不公開，從 Debug 輸出讀取，有測試保護）、`speed`、日誌的 `costUSD`；Codex 的含快取輸入總數、service tier 與來源端電腦的預設 tier；Antigravity 的 token（output 含思考 token）。Antigravity 計價先在所有候選名稱（裸名稱、`google/`、`gemini/`、`vertex_ai/`、`openrouter/google/` 前綴）找完全相符的價格，都沒有才模糊比對；ccusage 原本直接模糊比對裸名稱，新的 Gemini 模型會對到其他平台的同名條目（例如 `databricks/…`）。
 - 角色檢查在 `api::allowed`；admin 公鑰只能在伺服器 TUI 管理（`admin_keys::require_agent`）。
 - 新增請求：`whatplus-proto::Request` 加一個變體 → `api::request_name` / `allowed` / `handle` → 補測試（`ssh/tests.rs` 是端到端範例）。不相容的變更要把 `PROTOCOL_VERSION` 加一。
 
