@@ -1,4 +1,4 @@
-//! 偏好設定頁：介面語言與主題，存在 client.json。
+//! 偏好設定頁：介面語言與主題（存在 client.json）、匯出除錯記錄。
 
 use slint::ComponentHandle;
 
@@ -14,6 +14,10 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
     ui.set_theme_mode(s.theme.clamp(0, 2));
     i18n::apply(&s.language);
 
+    {
+        let ctx = ctx.clone();
+        prefs.on_export_debug(move || super::debug_export::export(&ctx));
+    }
     let ctx = ctx.clone();
     prefs.on_changed(move || {
         let Some(ui) = ctx.ui.upgrade() else { return };

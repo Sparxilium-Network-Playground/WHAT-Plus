@@ -1,6 +1,7 @@
 //! 每頁一個 controller：設定 Slint callback、把伺服器回應轉成畫面資料。
 
 mod connection;
+mod debug_export;
 mod destinations;
 mod machines;
 mod prefs;

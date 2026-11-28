@@ -1,7 +1,7 @@
-// 偏好設定：介面語言、主題。
+// 偏好設定：介面語言、主題、匯出除錯記錄。
 import { Theme } from "../theme.slint";
-import { ComboBox } from "std-widgets.slint";
-import { Prefs } from "../state.slint";
+import { Button, ComboBox } from "std-widgets.slint";
+import { Prefs, StatusBar } from "../state.slint";
 import { PageFrame, SectionHeader, FormRow, Hint } from "../widgets/common.slint";
 
 export component PreferencesPage inherits PageFrame {
@@ -24,6 +24,20 @@ export component PreferencesPage inherits PageFrame {
             current-index <=> Prefs.theme-index;
             selected(v) => { Prefs.changed(); }
         }
+    }
+    SectionHeader { text: @tr("Troubleshooting"); }
+    HorizontalLayout {
+        padding-left: 16px;
+        alignment: start;
+        Button {
+            text: @tr("Export debug log…");
+            enabled: !StatusBar.busy;
+            clicked => { Prefs.export-debug(); }
+        }
+    }
+    Hint {
+        x: 16px;
+        text: @tr("Saves a text file with this client's recent activity and, when connected, the server's status, price list, record counts per machine and model, and recent server log. It contains machine names and IP addresses but no keys or tokens. Check it before sending it to anyone.");
     }
     SectionHeader { text: @tr("About"); }
     Hint {

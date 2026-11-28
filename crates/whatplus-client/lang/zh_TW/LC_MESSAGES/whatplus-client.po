@@ -374,3 +374,12 @@ msgstr "快取讀取"
 
 msgid "Long context in / out"
 msgstr "長上下文 輸入／輸出"
+
+msgid "Troubleshooting"
+msgstr "疑難排解"
+
+msgid "Export debug log…"
+msgstr "匯出除錯記錄…"
+
+msgid "Saves a text file with this client's recent activity and, when connected, the server's status, price list, record counts per machine and model, and recent server log. It contains machine names and IP addresses but no keys or tokens. Check it before sending it to anyone."
+msgstr "存成一個文字檔，內容是這個客戶端最近的操作；已連線時另外包含伺服器狀態、價格表、各機器各模型的紀錄統計與最近的伺服器 log。檔案中有機器名稱與 IP，但沒有金鑰或 Token。傳給別人之前請先看過內容。"

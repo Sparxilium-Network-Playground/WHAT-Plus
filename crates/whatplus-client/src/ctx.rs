@@ -8,7 +8,7 @@ use whatplus_proto::{Destination, DiscordGuild, Request, Response, Schedule};
 use crate::AppWindow;
 use crate::backend::Backend;
 use crate::settings::{ClientSettings, SettingsStore};
-use crate::{StatusBar, i18n};
+use crate::{StatusBar, debug_log, i18n};
 
 /// 多個頁面共用的伺服器資料。
 #[derive(Default)]
@@ -68,6 +68,7 @@ impl Ctx {
     }
 
     fn set_message(&self, msg: String, is_error: bool) {
+        debug_log::record(if is_error { "ERROR" } else { "INFO" }, &msg);
         if let Some(ui) = self.ui.upgrade() {
             let bar = ui.global::<StatusBar>();
             bar.set_message(msg.into());
@@ -89,9 +90,16 @@ impl Ctx {
     ) {
         self.set_busy(true);
         let ctx = self.clone();
+        let kind = debug_log::request_kind(&req);
+        let started = std::time::Instant::now();
         self.backend
             .spawn(self.backend.request(req), move |result| {
                 ctx.set_busy(false);
+                let ms = started.elapsed().as_millis();
+                match &result {
+                    Ok(_) => debug_log::record("DEBUG", &format!("{kind}: ok ({ms} ms)")),
+                    Err(e) => debug_log::record("WARN", &format!("{kind}: failed ({ms} ms): {e}")),
+                }
                 let Some(ui) = ctx.ui.upgrade() else { return };
                 match result {
                     Ok(resp) => on_ok(&ctx, &ui, resp),

@@ -5,6 +5,7 @@
 mod backend;
 mod convert;
 mod ctx;
+mod debug_log;
 mod i18n;
 mod pages;
 mod settings;
@@ -30,6 +31,10 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     };
 
+    debug_log::record(
+        "INFO",
+        &format!("client {} started", env!("CARGO_PKG_VERSION")),
+    );
     let ui = AppWindow::new()?;
     let ctx = ctx::Ctx {
         cache: Default::default(),
