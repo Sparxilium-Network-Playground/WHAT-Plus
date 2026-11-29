@@ -6961,7 +6961,7 @@ dependencies = [
 
 [[package]]
 name = "what-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "jiff",
  "serde",
@@ -6970,7 +6970,7 @@ dependencies = [
 
 [[package]]
 name = "what-pricing"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "ccusage-adapter-codex",
@@ -6986,7 +6986,7 @@ dependencies = [
 
 [[package]]
 name = "what-sources"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "ccusage-adapter-antigravity",
@@ -7004,7 +7004,7 @@ dependencies = [
 
 [[package]]
 name = "whatplus-agent"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "jiff",
@@ -7023,7 +7023,7 @@ dependencies = [
 
 [[package]]
 name = "whatplus-client"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "directories",
@@ -7042,7 +7042,7 @@ dependencies = [
 
 [[package]]
 name = "whatplus-proto"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "jiff",
  "serde",
@@ -7054,7 +7054,7 @@ dependencies = [
 
 [[package]]
 name = "whatplus-server"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "getrandom 0.3.4",
@@ -7081,7 +7081,7 @@ dependencies = [
 
 [[package]]
 name = "whatplus-ssh"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "getrandom 0.3.4",
@@ -7096,7 +7096,7 @@ dependencies = [
 
 [[package]]
 name = "whatplus-term"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "crossterm",
