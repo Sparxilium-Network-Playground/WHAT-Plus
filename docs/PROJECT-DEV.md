@@ -79,7 +79,7 @@ ui/
   state.slint          前後端介面：每頁一個 global；Nav 有目前的面板（分析／管理）與側邊欄開關
   analysis_state.slint 分析面板的 global（篩選、總覽、報表、專案／Session、計費區塊）
   theme.slint          色彩與尺寸
-  widgets/             common（PageFrame、FormRow、CheckList、ContentOptions、ListRow）、sidebar、title_bar（WindowCtl）、analysis（統計卡、頁首篩選、目前區塊卡片）、bar_chart
+  widgets/             common（PageFrame、FormRow、CheckList、ContentOptions、ListRow）、sidebar、title_bar（WindowCtl）、analysis（統計卡、頁首篩選、目前區塊卡片）、bar_chart、pie_chart（環圈圖：每塊的 SVG path 由 `src/analysis/share.rs` 算好，Slint 用 `Path` 疊起來）、confirm_dialog、discord_embed
   pages/               每頁一個檔案
 lang/zh_TW/LC_MESSAGES/whatplus-client.po
 src/

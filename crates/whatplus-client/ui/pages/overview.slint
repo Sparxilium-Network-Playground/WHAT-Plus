@@ -1,9 +1,10 @@
-// 分析 › 總覽：今日／本週／本月／最近 30 天、每日費用圖、模型排行、目前計費區塊。
-import { ScrollView } from "std-widgets.slint";
+// 分析 › 總覽：今日／本週／本月／最近 30 天、每日費用圖、模型排行、費用占比、目前計費區塊。
+import { ComboBox, ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Analysis, OverviewData } from "../analysis_state.slint";
 import { Panel } from "../widgets/common.slint";
 import { BarChart } from "../widgets/bar_chart.slint";
+import { PieChart } from "../widgets/pie_chart.slint";
 import { AnalysisHeader, AnalysisNote, ActiveBlockCard, StatRow, UsageBar } from "../widgets/analysis.slint";
 
 export component OverviewPage inherits VerticalLayout {
@@ -88,6 +89,31 @@ export component OverviewPage inherits VerticalLayout {
                 ActiveBlockCard {
                     horizontal-stretch: 1;
                     block: OverviewData.active-block;
+                }
+            }
+            Panel {
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text {
+                            text: @tr("Cost share — last 30 days");
+                            color: Theme.text;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        ComboBox {
+                            width: 160px;
+                            model: [@tr("By model"), @tr("By model family")];
+                            current-index <=> OverviewData.share-mode;
+                        }
+                    }
+                    PieChart {
+                        slices: OverviewData.share-mode == 1 ? OverviewData.share-families : OverviewData.share-models;
+                        empty-text: @tr("No usage in this range.");
+                    }
                 }
             }
         }

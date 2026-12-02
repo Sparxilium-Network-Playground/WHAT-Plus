@@ -4,7 +4,7 @@ use slint::ComponentHandle;
 use what_query::{ActiveBlock as Active, Overview};
 
 use super::common::{Vc, cost_card, model, split_by_source, tooltip};
-use super::{blocks, chart, format};
+use super::{blocks, chart, format, share};
 use crate::{AppWindow, ModelShare, OverviewData};
 
 /// 總覽的範圍（天）。
@@ -68,6 +68,8 @@ pub fn render(ui: &AppWindow, vc: &Vc, out: &Overview, active: Option<&Active>) 
         })
         .collect();
     data.set_models(model(models));
+    data.set_share_models(share::to_ui(share::by_model(&out.models, vc)));
+    data.set_share_families(share::to_ui(share::by_family(&out.models, vc)));
     data.set_active_block(
         active
             .map(|a| blocks::active_block(&a.view, a.source, a.token_limit, vc))

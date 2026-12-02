@@ -9,6 +9,7 @@ mod format;
 mod groups;
 mod overview;
 mod reports;
+mod share;
 mod table;
 
 use std::cell::RefCell;

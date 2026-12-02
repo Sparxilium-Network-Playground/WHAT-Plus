@@ -15,6 +15,15 @@ export struct ChartBar {
     tip: string,
 }
 
+// 費用占比圖的一塊。path 是 viewbox 100×100 的 SVG path。
+export struct PieSlice {
+    label: string,
+    cost: string,
+    percent: string,
+    color: color,
+    path: string,
+}
+
 export struct ModelShare {
     name: string,
     source: string,
@@ -63,6 +72,10 @@ export global OverviewData {
     in property <[ChartBar]> chart;
     in property <[string]> y-labels;
     in property <[ModelShare]> models;
+    // 費用占比：0 = 各模型、1 = 模型系列
+    in-out property <int> share-mode: 0;
+    in property <[PieSlice]> share-models;
+    in property <[PieSlice]> share-families;
     in property <ActiveBlock> active-block;
     in property <string> range-title;
 }

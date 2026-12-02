@@ -1,0 +1,114 @@
+// 費用占比環圈圖＋圖例。每一塊的 path 由 Rust 端算好（viewbox 100×100）。
+import { Theme } from "../theme.slint";
+import { PieSlice } from "../analysis_state.slint";
+
+export component PieChart inherits HorizontalLayout {
+    in property <[PieSlice]> slices;
+    in property <string> empty-text;
+    in property <length> size: 168px;
+    property <int> hovered: -1;
+
+    spacing: 20px;
+    alignment: start;
+
+    if root.slices.length == 0: Text {
+        text: root.empty-text;
+        color: Theme.text-muted;
+    }
+
+    if root.slices.length > 0: VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: root.size;
+            height: root.size;
+            for slice[i] in root.slices: Path {
+                x: 0; y: 0;
+                width: parent.width;
+                height: parent.height;
+                viewbox-width: 100;
+                viewbox-height: 100;
+                commands: slice.path;
+                fill: root.hovered == -1 || root.hovered == i ? slice.color : slice.color.with-alpha(0.35);
+                stroke: Theme.panel-bg;
+                stroke-width: 1px;
+            }
+            // 中間顯示滑過那一塊（或第一塊）的占比。
+            VerticalLayout {
+                alignment: center;
+                Text {
+                    text: root.slices[max(root.hovered, 0)].percent;
+                    color: Theme.text;
+                    font-size: Theme.font-title;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: root.slices[max(root.hovered, 0)].label;
+                    color: Theme.text-muted;
+                    font-size: Theme.font-small;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                    width: root.size * 0.55;
+                    x: (parent.width - self.width) / 2;
+                }
+            }
+        }
+    }
+
+    // 圖例最寬 480px，寬螢幕上金額才不會離名稱太遠。
+    if root.slices.length > 0: VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        max-width: 480px;
+        spacing: 2px;
+        for slice[i] in root.slices: Rectangle {
+            height: 24px;
+            border-radius: 4px;
+            background: root.hovered == i ? Theme.chart-hover : transparent;
+            TouchArea {
+                changed has-hover => {
+                    if self.has-hover { root.hovered = i; } else if root.hovered == i { root.hovered = -1; }
+                }
+            }
+            HorizontalLayout {
+                padding-left: 6px;
+                padding-right: 6px;
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 10px;
+                        height: 10px;
+                        border-radius: 2px;
+                        background: slice.color;
+                    }
+                }
+                Text {
+                    text: slice.label;
+                    color: Theme.text;
+                    font-size: Theme.font-small;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+                Text {
+                    text: slice.cost;
+                    color: Theme.text;
+                    font-size: Theme.font-small;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                    min-width: 64px;
+                }
+                Text {
+                    text: slice.percent;
+                    color: Theme.text-muted;
+                    font-size: Theme.font-small;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                    min-width: 48px;
+                }
+            }
+        }
+    }
+}
