@@ -10,7 +10,7 @@
 # Admin TUI:  docker compose exec server whatplus-server admin
 services:
   server:
-    image: whatplus-server:0.2.4
+    image: whatplus-server:0.2.5
     build:
       context: ../..
       target: server
