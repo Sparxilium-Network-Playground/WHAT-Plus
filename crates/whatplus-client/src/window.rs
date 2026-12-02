@@ -10,6 +10,7 @@ use crate::{AppWindow, WindowCtl};
 pub fn init(ui: &AppWindow) {
     let ctl = ui.global::<WindowCtl>();
 
+
     let w = ui.as_weak();
     ctl.on_drag(move || {
         if let Some(ui) = w.upgrade() {
@@ -52,8 +53,14 @@ pub fn init(ui: &AppWindow) {
     });
 
     // 用系統操作（Win+↑、拖到螢幕頂端）放大或還原時，同步按鈕圖示與邊框。
+    // 沒有系統外框的視窗預設是直角；Windows 11 可以請 DWM 畫成圓角（舊版 Windows 會忽略）。
+    // winit 視窗在顯示時才建立，所以在收到第一個視窗事件時設定。
+    let rounded = std::cell::Cell::new(false);
     let w = ui.as_weak();
-    ui.window().on_winit_window_event(move |_, event| {
+    ui.window().on_winit_window_event(move |window, event| {
+        if !rounded.replace(true) {
+            round_corners(window);
+        }
         if let WindowEvent::Resized(_) = event
             && let Some(ui) = w.upgrade()
         {
@@ -66,6 +73,15 @@ pub fn init(ui: &AppWindow) {
         EventResult::Propagate
     });
 }
+
+#[cfg(windows)]
+fn round_corners(window: &slint::Window) {
+    use slint::winit_030::winit::platform::windows::{CornerPreference, WindowExtWindows};
+    window.with_winit_window(|win| win.set_corner_preference(CornerPreference::Round));
+}
+
+#[cfg(not(windows))]
+fn round_corners(_: &slint::Window) {}
 
 fn resize_direction(index: i32) -> Option<ResizeDirection> {
     Some(match index {

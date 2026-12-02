@@ -109,6 +109,7 @@ export component AppWindow inherits Window {
 
     // 視窗外框（放大時不需要）。
     if !WindowCtl.maximized: Rectangle {
+        border-radius: 8px; // Windows 11 圓角視窗的半徑
         border-width: 1px;
         border-color: Theme.divider;
     }
