@@ -88,11 +88,12 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
         data.on_delete(move |id| {
             let Some(d) = find(&ctx, id) else { return };
             let question = format!("{} \"{}\"?", ctx.t("Delete channel", "刪除頻道"), d.name);
-            if super::confirm(&ctx, &question) {
-                ctx.call(Request::DeleteDestination { id: d.id }, |ctx, _, _| {
+            let call_ctx = ctx.clone();
+            super::confirm_delete(&ctx, &question, move || {
+                call_ctx.call(Request::DeleteDestination { id: d.id }, |ctx, _, _| {
                     refresh(ctx)
                 });
-            }
+            });
         });
     }
 }

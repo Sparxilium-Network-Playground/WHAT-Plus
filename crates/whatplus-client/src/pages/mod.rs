@@ -1,5 +1,6 @@
 //! 每頁一個 controller：設定 Slint callback、把伺服器回應轉成畫面資料。
 
+mod confirm;
 mod connection;
 mod debug_export;
 mod destinations;
@@ -17,6 +18,7 @@ use crate::AppWindow;
 use crate::ctx::Ctx;
 
 pub fn init(ctx: &Ctx, ui: &AppWindow) {
+    confirm::init(ui);
     prefs::init(ctx, ui);
     connection::init(ctx, ui);
     status::init(ctx, ui);
@@ -40,13 +42,7 @@ pub fn refresh_all(ctx: &Ctx) {
     crate::analysis::load(ctx);
 }
 
-/// 刪除前的確認對話框。
-pub fn confirm(_ctx: &Ctx, question: &str) -> bool {
-    rfd::MessageDialog::new()
-        .set_title("WHAT Plus")
-        .set_description(question)
-        .set_buttons(rfd::MessageButtons::YesNo)
-        .set_level(rfd::MessageLevel::Warning)
-        .show()
-        == rfd::MessageDialogResult::Yes
+/// 刪除前的確認對話框；按下「刪除」後才執行 `on_yes`。
+pub fn confirm_delete(ctx: &Ctx, question: &str, on_yes: impl FnOnce() + 'static) {
+    confirm::ask(ctx, question, &ctx.t("Delete", "刪除"), on_yes);
 }

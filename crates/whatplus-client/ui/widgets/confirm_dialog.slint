@@ -1,0 +1,71 @@
+// 確認對話框：蓋在整個視窗上，顏色跟著深淺色主題（系統訊息框在深色主題下會是白色的）。
+import { Button } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { ConfirmData } from "../state.slint";
+
+export component ConfirmDialog inherits Rectangle {
+    background: #00000080;
+
+    // 擋住底下頁面的點擊；點背景等同取消。
+    TouchArea {
+        clicked => { ConfirmData.cancel(); }
+    }
+
+    keys := FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                ConfirmData.cancel();
+                return accept;
+            }
+            if e.text == Key.Return {
+                ConfirmData.accept();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    box := Rectangle {
+        width: min(440px, root.width - 48px);
+        height: body.preferred-height;
+        background: Theme.panel-bg;
+        border-color: Theme.panel-border;
+        border-width: 1px;
+        border-radius: 8px;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #00000060;
+
+        // 吃掉對話框本身的點擊，避免傳到背景變成取消。
+        TouchArea { }
+
+        body := VerticalLayout {
+            padding: 20px;
+            spacing: 18px;
+            Text {
+                text: "WHAT Plus";
+                color: Theme.text;
+                font-size: Theme.font-normal + 2px;
+                font-weight: 700;
+            }
+            Text {
+                text: ConfirmData.message;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                alignment: end;
+                spacing: Theme.gap;
+                Button {
+                    text: @tr("Cancel");
+                    clicked => { ConfirmData.cancel(); }
+                }
+                Button {
+                    text: ConfirmData.accept-text;
+                    primary: true;
+                    clicked => { ConfirmData.accept(); }
+                }
+            }
+        }
+    }
+}

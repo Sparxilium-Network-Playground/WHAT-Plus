@@ -1,7 +1,8 @@
 // 主視窗：自訂標題列、左側導覽（依面板）、右側頁面。頁面內容全部由 state.slint／analysis_state.slint 的 global 提供。
 import { Palette } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { Nav, Page, StatusBar } from "state.slint";
+import { Nav, Page, StatusBar, ConfirmData } from "state.slint";
+import { ConfirmDialog } from "widgets/confirm_dialog.slint";
 import { Sidebar } from "widgets/sidebar.slint";
 import { TitleBar, WindowCtl } from "widgets/title_bar.slint";
 import { OverviewPage } from "pages/overview.slint";
@@ -18,7 +19,7 @@ import { MachinesPage } from "pages/machines.slint";
 import { PreferencesPage } from "pages/preferences.slint";
 
 export { Theme, WindowCtl }
-export { Page, Nav, StatusBar, CheckItem, Content, KeyValueRow, ConnData, StatusData, PushData, ScheduleRow, ScheduleData, DestinationRow, DestData, PricingData, PriceRow, PriceListData, MachineRow, MachineData, Prefs } from "state.slint";
+export { Page, Nav, StatusBar, ConfirmData, CheckItem, Content, KeyValueRow, ConnData, StatusData, PushData, ScheduleRow, ScheduleData, DestinationRow, DestData, PricingData, PriceRow, PriceListData, MachineRow, MachineData, Prefs } from "state.slint";
 export { StatCard, ChartBar, ModelShare, ActiveBlock, Analysis, OverviewData, ReportData, GroupData, BlocksData } from "analysis_state.slint";
 
 // 沒有系統外框時，用視窗邊緣的細條調整大小。
@@ -105,6 +106,10 @@ export component AppWindow inherits Window {
                 if Nav.page == Page.preferences: PreferencesPage { }
             }
         }
+    }
+
+    if ConfirmData.open: ConfirmDialog {
+        x: 0; y: 0; width: root.width; height: root.height;
     }
 
     // 視窗外框（放大時不需要）。

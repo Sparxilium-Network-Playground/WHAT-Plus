@@ -32,6 +32,15 @@ export global StatusBar {
     in-out property <string> connected-as;
 }
 
+// 確認對話框。按下確認後由 Rust 端執行等待中的動作。
+export global ConfirmData {
+    in-out property <bool> open;
+    in-out property <string> message;
+    in-out property <string> accept-text;
+    callback accept();
+    callback cancel();
+}
+
 export struct CheckItem {
     id: int,
     label: string,

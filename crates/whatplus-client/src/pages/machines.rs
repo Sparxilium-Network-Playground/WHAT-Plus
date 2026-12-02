@@ -61,9 +61,10 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
                 "Delete this machine? Its uploaded usage records are deleted too. This cannot be undone.",
                 "刪除這台機器？它上傳的用量紀錄也會一併刪除，且無法復原。",
             );
-            if super::confirm(&ctx, &question) {
-                ctx.call(Request::DeleteAgentKey { id: id as i64 }, |ctx, _, _| refresh(ctx));
-            }
+            let call_ctx = ctx.clone();
+            super::confirm_delete(&ctx, &question, move || {
+                call_ctx.call(Request::DeleteAgentKey { id: id as i64 }, |ctx, _, _| refresh(ctx));
+            });
         });
     }
 }

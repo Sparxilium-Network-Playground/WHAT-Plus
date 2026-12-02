@@ -95,6 +95,7 @@ src/
 ```
 
 - `.slint` 字串用 `@tr("English")`，翻譯放 `.po`（不使用 msgctxt）。新增或修改 `@tr` 後要同步更新 `.po`。
+- 確認對話框（刪除、立即發送）用程式內的 `widgets/confirm_dialog.slint`，顏色跟著深淺色主題；系統訊息框在深色主題下是白色的。對話框不阻塞事件迴圈，`pages/confirm.rs` 保存按下確認後要執行的 closure。只有 UI 建立前的啟動錯誤仍用系統訊息框。
 - 視窗沒有系統外框，`window.rs` 在第一個視窗事件時請 DWM 畫圓角（`set_corner_preference`，Windows 11）；`app.slint` 的外框線也用 8px 圓角配合。
 - 有表格（`StandardTableView`）的頁面會算出有限的最大寬度，Slint 會把視窗縮到最小寬度；`app.slint` 在這些頁面設 `max-width` 解除限制。新增有表格的頁面時也要加。
 - **不要把多個頁面寫進同一個檔案**：新增頁面時，各加一個 `ui/pages/*.slint` 與 `src/pages/*.rs`。

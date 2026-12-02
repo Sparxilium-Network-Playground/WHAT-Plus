@@ -60,12 +60,13 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
                 ctx.t("Delete schedule", "刪除排程"),
                 d.get_name()
             );
-            if super::confirm(&ctx, &question) {
-                ctx.call(Request::DeleteSchedule { id }, |ctx, ui, _| {
+            let call_ctx = ctx.clone();
+            super::confirm_delete(&ctx, &question, move || {
+                call_ctx.call(Request::DeleteSchedule { id }, |ctx, ui, _| {
                     clear_form(ctx, ui);
                     refresh(ctx);
                 });
-            }
+            });
         });
     }
 }

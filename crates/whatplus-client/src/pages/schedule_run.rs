@@ -41,18 +41,19 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
                 &format!("Send the latest report of this schedule to {count} channel(s) now?"),
                 &format!("現在把這個排程最近一期的報告發到 {count} 個頻道？"),
             );
-            if !super::confirm(&ctx, &question) {
-                return;
-            }
-            ctx.call(Request::RunSchedule { schedule }, |ctx, _, resp| {
-                if let Response::Sent { results } = resp {
-                    let text = results.join("\n");
-                    if results.iter().any(|r| r.contains("FAILED")) {
-                        ctx.error(text)
-                    } else {
-                        ctx.info(text)
+            let call_ctx = ctx.clone();
+            let send = ctx.t("Send", "發送");
+            super::confirm::ask(&ctx, &question, &send, move || {
+                call_ctx.call(Request::RunSchedule { schedule }, |ctx, _, resp| {
+                    if let Response::Sent { results } = resp {
+                        let text = results.join("\n");
+                        if results.iter().any(|r| r.contains("FAILED")) {
+                            ctx.error(text)
+                        } else {
+                            ctx.info(text)
+                        }
                     }
-                }
+                });
             });
         });
     }
