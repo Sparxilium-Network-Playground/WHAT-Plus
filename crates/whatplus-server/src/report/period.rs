@@ -57,6 +57,7 @@ pub fn manual_period(range: ManualRange, now: &Zoned) -> Result<Period> {
         ManualRange::Today => (today, tomorrow),
         ManualRange::Yesterday => (today.yesterday()?, today),
         ManualRange::Last7Days => (today.checked_sub(6.days())?, tomorrow),
+        ManualRange::Last30Days => (today.checked_sub(29.days())?, tomorrow),
         ManualRange::ThisMonth => (first_of_month(today), tomorrow),
         ManualRange::LastMonth => {
             let this = first_of_month(today);
@@ -194,6 +195,10 @@ mod tests {
         assert_eq!(
             manual_period(ManualRange::Last7Days, &now).unwrap().label(),
             "2026-11-07 – 2026-11-13"
+        );
+        assert_eq!(
+            manual_period(ManualRange::Last30Days, &now).unwrap().label(),
+            "2026-10-15 – 2026-11-13"
         );
     }
 }

@@ -31,8 +31,9 @@ pub fn range_from_index(i: i32) -> ManualRange {
     match i {
         0 => ManualRange::Today,
         2 => ManualRange::Last7Days,
-        3 => ManualRange::ThisMonth,
-        4 => ManualRange::LastMonth,
+        3 => ManualRange::Last30Days,
+        4 => ManualRange::ThisMonth,
+        5 => ManualRange::LastMonth,
         _ => ManualRange::Yesterday,
     }
 }

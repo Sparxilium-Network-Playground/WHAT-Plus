@@ -186,6 +186,9 @@ msgstr "昨天"
 msgid "Last 7 days"
 msgstr "最近 7 天"
 
+msgid "Last 30 days"
+msgstr "最近 30 天"
+
 msgid "This month"
 msgstr "本月"
 

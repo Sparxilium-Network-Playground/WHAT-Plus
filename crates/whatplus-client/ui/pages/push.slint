@@ -12,7 +12,7 @@ export component PushPage inherits PageFrame {
         label: @tr("Period");
         ComboBox {
             width: 220px;
-            model: [@tr("Today"), @tr("Yesterday"), @tr("Last 7 days"), @tr("This month"), @tr("Last month")];
+            model: [@tr("Today"), @tr("Yesterday"), @tr("Last 7 days"), @tr("Last 30 days"), @tr("This month"), @tr("Last month")];
             current-index <=> PushData.range-index;
             selected => { root.refresh-preview(); }
         }
