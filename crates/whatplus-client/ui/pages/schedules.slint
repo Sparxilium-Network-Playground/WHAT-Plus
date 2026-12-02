@@ -94,6 +94,43 @@ component ScheduleForm inherits VerticalLayout {
             text: @tr("Delete");
             clicked => { ScheduleData.delete(); }
         }
+        Rectangle { width: 16px; }
+        ComboBox {
+            width: 140px;
+            model: ["English", "繁體中文"];
+            current-index <=> ScheduleData.preview-language-index;
+            selected => {
+                if ScheduleData.preview != "" {
+                    ScheduleData.preview-report();
+                }
+            }
+        }
+        Button {
+            text: @tr("Preview");
+            enabled: !StatusBar.busy;
+            clicked => { ScheduleData.preview-report(); }
+        }
+        Button {
+            text: @tr("Send now");
+            enabled: !StatusBar.busy;
+            clicked => { ScheduleData.run-now(); }
+        }
+    }
+    Hint {
+        x: 16px;
+        text: @tr("Preview and Send now use the settings above (no need to save first) and cover the most recent period this schedule reports on. Send now does not change the schedule's last run.");
+    }
+    if ScheduleData.preview != "": Panel {
+        VerticalLayout {
+            padding: 12px;
+            TextInput {
+                text: ScheduleData.preview;
+                read-only: true;
+                color: Theme.text;
+                wrap: word-wrap;
+                single-line: false;
+            }
+        }
     }
 }
 

@@ -548,3 +548,6 @@ msgstr "還沒有來源機器。"
 
 msgid "Compare with the previous period"
 msgstr "與上一期比較"
+
+msgid "Preview and Send now use the settings above (no need to save first) and cover the most recent period this schedule reports on. Send now does not change the schedule's last run."
+msgstr "「預覽」與「立即發送」使用上面目前的設定（不必先儲存），報告這個排程最近一期的期間。立即發送不會改變排程的執行紀錄。"

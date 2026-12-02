@@ -253,6 +253,45 @@ async fn tofu_roles_and_upload() {
     };
     assert!(text.contains("desktop"), "{text}");
 
+    // 篩選不存在的機器：報告沒有用量，並註明篩選。
+    let mut content = whatplus_proto::ReportContent::default();
+    content.filter.machines = vec!["nobody".into()];
+    let Response::Preview { text } = admin
+        .request(Request::PreviewReport {
+            range: whatplus_proto::ManualRange::Today,
+            content,
+            language: whatplus_proto::Language::En,
+        })
+        .await
+        .unwrap()
+    else {
+        panic!()
+    };
+    assert!(text.contains("No usage") && text.contains("Only: nobody"), "{text}");
+
+    // 排程預覽不需要頻道（期間是最近一期：每天 9:00 的排程報告前一天或前兩天）；立即發送需要。
+    let schedule = whatplus_proto::Schedule {
+        id: 0,
+        name: "t".into(),
+        kind: whatplus_proto::ScheduleKind::Daily { hour: 9, minute: 0 },
+        destination_ids: vec![],
+        content: Default::default(),
+        enabled: true,
+        last_run_at: None,
+    };
+    let Response::Preview { text } = admin
+        .request(Request::PreviewSchedule {
+            schedule: schedule.clone(),
+            language: whatplus_proto::Language::En,
+        })
+        .await
+        .unwrap()
+    else {
+        panic!()
+    };
+    assert!(text.contains("Daily usage report"), "{text}");
+    assert!(admin.request(Request::RunSchedule { schedule }).await.is_err());
+
     // 除錯資料包含各機器的紀錄統計，不含公鑰內容。
     let Response::Diagnostics { text } = admin.request(Request::GetDiagnostics).await.unwrap()
     else {

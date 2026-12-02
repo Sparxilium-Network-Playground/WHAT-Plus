@@ -9,6 +9,7 @@ mod price_list;
 mod pricing;
 mod push;
 mod report_filter;
+mod schedule_run;
 mod schedules;
 mod status;
 

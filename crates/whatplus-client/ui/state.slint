@@ -129,6 +129,11 @@ export global ScheduleData {
     callback new-schedule();
     callback save();
     callback delete();
+    // 預覽與立即試發（用表單目前的設定，不必先儲存）。
+    in-out property <int> preview-language-index: 0;
+    in property <string> preview;
+    callback preview-report();
+    callback run-now();
 }
 
 export struct DestinationRow {

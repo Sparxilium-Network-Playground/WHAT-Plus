@@ -74,6 +74,15 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         language: Option<Language>,
     },
+    /// 用排程的設定（不必先儲存）產生最近一期的報告文字，不發送（2026-12-03 加入）。
+    PreviewSchedule {
+        schedule: Schedule,
+        language: Language,
+    },
+    /// 用排程的設定（不必先儲存）立即把最近一期的報告發到它的頻道；不影響排程的執行紀錄（2026-12-03 加入）。
+    RunSchedule {
+        schedule: Schedule,
+    },
     /// 價格表狀態與自動更新設定。
     GetPricing,
     SavePricingSettings {

@@ -133,3 +133,38 @@ pub async fn send(
     let results = send_report(app, &period, &content, &destinations, language).await?;
     Ok(Response::Sent { results })
 }
+
+/// 排程最近一期的期間（排程上次應該觸發時所報告的期間）。
+fn schedule_period(app: &App, s: &Schedule) -> Result<crate::report::period::Period, ApiError> {
+    let due = crate::report::period::latest_due(s.kind, &app.now())?;
+    Ok(crate::report::period::scheduled_period(s.kind, &due)?)
+}
+
+fn known_destinations(app: &App) -> Result<Vec<i64>, ApiError> {
+    Ok(app
+        .store
+        .list_destinations()?
+        .iter()
+        .map(|d| d.id)
+        .collect())
+}
+
+/// 預覽不需要選頻道，只檢查週期與內容。
+pub fn preview_schedule(app: &App, s: &Schedule, lang: Language) -> ApiResult {
+    s.kind.validate().map_err(ApiError::User)?;
+    s.content.validate().map_err(ApiError::User)?;
+    let period = schedule_period(app, s)?;
+    let card = report::build(app, &period, &s.content, lang)?;
+    Ok(Response::Preview {
+        text: card.to_text(),
+    })
+}
+
+/// 立即發送排程最近一期的報告；各頻道用自己的語言，不更新排程的執行紀錄。
+pub async fn run_schedule(app: &App, s: &Schedule) -> ApiResult {
+    let s = validate::schedule(s, &known_destinations(app)?)?;
+    let period = schedule_period(app, &s)?;
+    let destinations = pick_destinations(app, &s.destination_ids)?;
+    let results = send_report(app, &period, &s.content, &destinations, None).await?;
+    Ok(Response::Sent { results })
+}

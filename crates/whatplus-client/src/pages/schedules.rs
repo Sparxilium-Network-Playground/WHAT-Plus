@@ -45,6 +45,7 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
         let ctx = ctx.clone();
         data.on_save(move || save(&ctx));
     }
+    super::schedule_run::init(ctx, ui);
     {
         let ctx = ctx.clone();
         data.on_delete(move || {
@@ -71,6 +72,7 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
 
 fn clear_form(ctx: &Ctx, ui: &AppWindow) {
     let d = ui.global::<ScheduleData>();
+    d.set_preview("".into());
     d.set_selected(-1);
     d.set_name(ctx.t("Daily report", "每日報告").into());
     d.set_kind_index(0);
@@ -92,6 +94,7 @@ fn set_content(ctx: &Ctx, d: &ScheduleData, content: ReportContent) {
 fn fill_form(ctx: &Ctx, ui: &AppWindow, s: &Schedule) {
     let d = ui.global::<ScheduleData>();
     let (kind, weekday, hour, minute) = schedule_fields(s.kind);
+    d.set_preview("".into());
     d.set_selected(s.id as i32);
     d.set_name(s.name.clone().into());
     d.set_kind_index(kind);
@@ -106,10 +109,9 @@ fn fill_form(ctx: &Ctx, ui: &AppWindow, s: &Schedule) {
     ));
 }
 
-fn save(ctx: &Ctx) {
-    let Some(ui) = ctx.ui.upgrade() else { return };
-    let d = ui.global::<ScheduleData>();
-    let schedule = Schedule {
+/// 表單目前的內容（還沒儲存也可以用來預覽、試發）。
+pub(super) fn form_schedule(d: &ScheduleData) -> Schedule {
+    Schedule {
         id: d.get_selected().max(0) as i64,
         name: d.get_name().trim().to_string(),
         kind: schedule_kind(
@@ -125,7 +127,12 @@ fn save(ctx: &Ctx) {
         ),
         enabled: d.get_enabled(),
         last_run_at: None,
-    };
+    }
+}
+
+fn save(ctx: &Ctx) {
+    let Some(ui) = ctx.ui.upgrade() else { return };
+    let schedule = form_schedule(&ui.global::<ScheduleData>());
     if schedule.destination_ids.is_empty() {
         ctx.error(ctx.t("Select at least one channel.", "請至少選一個頻道。"));
         return;

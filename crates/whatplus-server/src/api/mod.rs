@@ -34,6 +34,8 @@ pub fn request_name(req: &Request) -> &'static str {
         Request::DeleteSchedule { .. } => "delete_schedule",
         Request::PreviewReport { .. } => "preview_report",
         Request::SendReport { .. } => "send_report",
+        Request::PreviewSchedule { .. } => "preview_schedule",
+        Request::RunSchedule { .. } => "run_schedule",
         Request::GetPricing => "get_pricing",
         Request::SavePricingSettings { .. } => "save_pricing_settings",
         Request::UpdatePricing => "update_pricing",
@@ -90,6 +92,10 @@ pub async fn handle(app: &App, who: &Identity, req: Request) -> Response {
             destination_ids,
             language,
         } => admin_reports::send(app, range, content, &destination_ids, language).await,
+        Request::PreviewSchedule { schedule, language } => {
+            admin_reports::preview_schedule(app, &schedule, language)
+        }
+        Request::RunSchedule { schedule } => admin_reports::run_schedule(app, &schedule).await,
         Request::GetPricing => admin_pricing::get(app),
         Request::SavePricingSettings { settings } => admin_pricing::save_settings(app, settings),
         Request::UpdatePricing => admin_pricing::update_now(app).await,
