@@ -3,6 +3,7 @@ import { Theme } from "../theme.slint";
 import { Button, ComboBox } from "std-widgets.slint";
 import { PushData, StatusBar } from "../state.slint";
 import { PageFrame, SectionHeader, FormRow, Panel, Hint, CheckList, ContentOptions, FilterOptions } from "../widgets/common.slint";
+import { DiscordMessage } from "../widgets/discord_embed.slint";
 
 export component PushPage inherits PageFrame {
     title: @tr("Send report now");
@@ -79,7 +80,10 @@ export component PushPage inherits PageFrame {
             clicked => { PushData.preview-report(); }
         }
     }
-    if PushData.preview != "": Panel {
+    if PushData.preview != "" && PushData.embed.valid: DiscordMessage {
+        embed: PushData.embed;
+    }
+    if PushData.preview != "" && !PushData.embed.valid: Panel {
         VerticalLayout {
             padding: 12px;
             TextInput {

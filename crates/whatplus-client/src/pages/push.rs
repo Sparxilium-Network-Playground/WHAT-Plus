@@ -26,9 +26,11 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
                 language: send_language(d.get_send_language_index())
                     .unwrap_or_else(|| language_from_index(d.get_language_index())),
             };
-            ctx.call(req, |_, ui, resp| {
-                if let Response::Preview { text } = resp {
-                    ui.global::<PushData>().set_preview(text.into());
+            ctx.call(req, |ctx, ui, resp| {
+                if let Response::Preview { text, embed } = resp {
+                    let d = ui.global::<PushData>();
+                    d.set_embed(crate::embed::to_ui(embed.as_ref(), ctx.zh()));
+                    d.set_preview(text.into());
                 }
             });
         });

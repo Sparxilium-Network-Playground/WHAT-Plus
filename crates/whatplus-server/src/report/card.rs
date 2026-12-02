@@ -97,6 +97,25 @@ impl Card {
     }
 }
 
+impl From<&Card> for whatplus_proto::EmbedPreview {
+    fn from(card: &Card) -> Self {
+        Self {
+            title: card.title.clone(),
+            description: card.description.clone(),
+            color: card.color,
+            fields: card
+                .fields
+                .iter()
+                .map(|f| whatplus_proto::EmbedField {
+                    name: f.name.clone(),
+                    value: f.value.clone(),
+                })
+                .collect(),
+            footer: card.footer.clone(),
+        }
+    }
+}
+
 fn truncate(text: &str, limit: usize) -> String {
     if text.chars().count() <= limit {
         return text.to_string();

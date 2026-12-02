@@ -355,3 +355,21 @@ pub struct PricingStatus {
     pub legacy_records: u64,
     pub timezone: String,
 }
+
+/// 報告預覽：與送到 Discord 的 embed 內容相同，讓客戶端畫出接近 Discord 的樣子。
+/// 文字含 Discord Markdown（粗體、斜體），資料值已由伺服器跳脫。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct EmbedPreview {
+    pub title: String,
+    pub description: String,
+    /// 左側色條，0xRRGGBB。
+    pub color: u32,
+    pub fields: Vec<EmbedField>,
+    pub footer: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EmbedField {
+    pub name: String,
+    pub value: String,
+}

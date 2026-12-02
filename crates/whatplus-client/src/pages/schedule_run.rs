@@ -20,9 +20,11 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
                 schedule: form_schedule(&d),
                 language: language_from_index(d.get_preview_language_index()),
             };
-            ctx.call(req, |_, ui, resp| {
-                if let Response::Preview { text } = resp {
-                    ui.global::<ScheduleData>().set_preview(text.into());
+            ctx.call(req, |ctx, ui, resp| {
+                if let Response::Preview { text, embed } = resp {
+                    let d = ui.global::<ScheduleData>();
+                    d.set_embed(crate::embed::to_ui(embed.as_ref(), ctx.zh()));
+                    d.set_preview(text.into());
                 }
             });
         });

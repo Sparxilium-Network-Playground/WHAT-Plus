@@ -150,6 +150,9 @@ pub enum Response {
     },
     Preview {
         text: String,
+        /// 舊版伺服器沒有這個欄位，客戶端改顯示 `text`。
+        #[serde(default)]
+        embed: Option<EmbedPreview>,
     },
     /// 每個目的地的發送結果。
     Sent {

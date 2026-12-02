@@ -7,6 +7,7 @@ mod backend;
 mod convert;
 mod ctx;
 mod debug_log;
+mod embed;
 mod i18n;
 mod pages;
 mod settings;

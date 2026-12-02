@@ -240,7 +240,7 @@ async fn tofu_roles_and_upload() {
     assert_eq!(desktop.record_count, 2);
 
     // 預覽報告包含機器名稱。
-    let Response::Preview { text } = admin
+    let Response::Preview { text, embed } = admin
         .request(Request::PreviewReport {
             range: whatplus_proto::ManualRange::Today,
             content: Default::default(),
@@ -252,11 +252,16 @@ async fn tofu_roles_and_upload() {
         panic!()
     };
     assert!(text.contains("desktop"), "{text}");
+    // 結構化的 embed 與純文字預覽內容一致。
+    let embed = embed.expect("embed");
+    assert!(text.starts_with(&format!("**{}**", embed.title)), "{text}");
+    assert_eq!(embed.footer, "WHAT Plus");
+    assert!(!embed.fields.is_empty());
 
     // 篩選不存在的機器：報告沒有用量，並註明篩選。
     let mut content = whatplus_proto::ReportContent::default();
     content.filter.machines = vec!["nobody".into()];
-    let Response::Preview { text } = admin
+    let Response::Preview { text, .. } = admin
         .request(Request::PreviewReport {
             range: whatplus_proto::ManualRange::Today,
             content,
@@ -279,7 +284,7 @@ async fn tofu_roles_and_upload() {
         enabled: true,
         last_run_at: None,
     };
-    let Response::Preview { text } = admin
+    let Response::Preview { text, .. } = admin
         .request(Request::PreviewSchedule {
             schedule: schedule.clone(),
             language: whatplus_proto::Language::En,

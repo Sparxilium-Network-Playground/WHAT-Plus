@@ -3,6 +3,7 @@ import { Theme } from "../theme.slint";
 import { Button, ComboBox, LineEdit, SpinBox, CheckBox } from "std-widgets.slint";
 import { ScheduleData, StatusBar } from "../state.slint";
 import { PageFrame, SectionHeader, FormRow, Panel, Hint, CheckList, ContentOptions, FilterOptions, ListRow } from "../widgets/common.slint";
+import { DiscordMessage } from "../widgets/discord_embed.slint";
 
 component ScheduleForm inherits VerticalLayout {
     spacing: Theme.gap;
@@ -120,7 +121,10 @@ component ScheduleForm inherits VerticalLayout {
         x: 16px;
         text: @tr("Preview and Send now use the settings above (no need to save first) and cover the most recent period this schedule reports on. Send now does not change the schedule's last run.");
     }
-    if ScheduleData.preview != "": Panel {
+    if ScheduleData.preview != "" && ScheduleData.embed.valid: DiscordMessage {
+        embed: ScheduleData.embed;
+    }
+    if ScheduleData.preview != "" && !ScheduleData.embed.valid: Panel {
         VerticalLayout {
             padding: 12px;
             TextInput {

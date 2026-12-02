@@ -113,6 +113,7 @@ pub fn preview(app: &App, range: ManualRange, content: ReportContent, lang: Lang
     let card = report::build(app, &period, &content, lang)?;
     Ok(Response::Preview {
         text: card.to_text(),
+        embed: Some((&card).into()),
     })
 }
 
@@ -157,6 +158,7 @@ pub fn preview_schedule(app: &App, s: &Schedule, lang: Language) -> ApiResult {
     let card = report::build(app, &period, &s.content, lang)?;
     Ok(Response::Preview {
         text: card.to_text(),
+        embed: Some((&card).into()),
     })
 }
 

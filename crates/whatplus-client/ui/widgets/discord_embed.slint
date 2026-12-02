@@ -1,0 +1,140 @@
+// 報告預覽：照 Discord 深色主題畫出 Bot 的訊息與 embed，讓使用者看到頻道裡實際的樣子。
+// 顏色與間距取自 Discord 的深色主題，不跟著本程式的深淺色切換。
+import { Embed } from "../state.slint";
+
+export component DiscordMessage inherits Rectangle {
+    in property <Embed> embed;
+
+    property <color> text-color: #dbdee1;
+    property <color> header-color: #f2f3f5;
+    property <color> muted-color: #949ba4;
+
+    background: #313338;
+    border-radius: 6px;
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 12px;
+        padding-bottom: 14px;
+        spacing: 16px;
+
+        // 頭像
+        VerticalLayout {
+            alignment: start;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: 20px;
+                clip: true;
+                background: #1e1f22;
+                Image {
+                    width: 30px;
+                    height: 30px;
+                    source: @image-url("../../assets/icon.png");
+                }
+            }
+        }
+
+        VerticalLayout {
+            alignment: start;
+            spacing: 4px;
+            horizontal-stretch: 1;
+
+            // 名稱、應用標籤、時間
+            HorizontalLayout {
+                alignment: start;
+                spacing: 6px;
+                Text {
+                    text: "WHAT Plus";
+                    color: root.header-color;
+                    font-size: 16px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        background: #5865f2;
+                        border-radius: 3px;
+                        height: 16px;
+                        width: badge.preferred-width + 8px;
+                        badge := Text {
+                            text: @tr("APP");
+                            color: #ffffff;
+                            font-size: 11px;
+                            font-weight: 600;
+                        }
+                    }
+                }
+                Text {
+                    text: root.embed.time;
+                    color: root.muted-color;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+            }
+
+            // embed：左側色條＋內容，最寬 520px
+            HorizontalLayout {
+                alignment: start;
+                Rectangle {
+                    background: #2b2d31;
+                    border-radius: 4px;
+                    clip: true;
+                    max-width: 520px;
+                    horizontal-stretch: 1;
+
+                    HorizontalLayout {
+                        Rectangle {
+                            width: 4px;
+                            background: root.embed.color;
+                        }
+                        VerticalLayout {
+                            padding-left: 12px;
+                            padding-right: 16px;
+                            padding-top: 8px;
+                            padding-bottom: 16px;
+                            spacing: 8px;
+
+                            // 標題與欄位名稱用 Text：StyledText 的粗體對中文不起作用。
+                            Text {
+                                text: root.embed.title;
+                                color: #ffffff;
+                                font-size: 16px;
+                                font-weight: 700;
+                                wrap: word-wrap;
+                            }
+                            if root.embed.has-description: StyledText {
+                                text: root.embed.description;
+                                default-color: root.text-color;
+                                default-font-size: 14px;
+                            }
+                            for field in root.embed.fields: VerticalLayout {
+                                spacing: 2px;
+                                Text {
+                                    text: field.name;
+                                    color: root.text-color;
+                                    font-size: 14px;
+                                    font-weight: 700;
+                                    wrap: word-wrap;
+                                }
+                                StyledText {
+                                    text: field.value;
+                                    default-color: root.text-color;
+                                    default-font-size: 14px;
+                                }
+                            }
+                            Text {
+                                text: root.embed.footer + "  •  " + root.embed.footer-time;
+                                color: root.text-color;
+                                font-size: 12px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

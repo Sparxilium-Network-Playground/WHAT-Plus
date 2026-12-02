@@ -32,6 +32,25 @@ export global StatusBar {
     in-out property <string> connected-as;
 }
 
+// 報告預覽畫成 Discord 訊息的樣子。valid 為 false（舊版伺服器）時改顯示純文字。
+export struct EmbedField {
+    name: string,
+    value: styled-text,
+}
+
+export struct Embed {
+    valid: bool,
+    title: string,
+    description: styled-text,
+    has-description: bool,
+    color: color,
+    fields: [EmbedField],
+    footer: string,
+    // 訊息標頭的時間（例如「上午 06:00」）與 footer 的時間（例如「今天 上午 06:00」）。
+    time: string,
+    footer-time: string,
+}
+
 // 確認對話框。按下確認後由 Rust 端執行等待中的動作。
 export global ConfirmData {
     in-out property <bool> open;
@@ -103,6 +122,7 @@ export global PushData {
     in-out property <[CheckItem]> filter-sources: [{ id: 0, label: "Claude Code", checked: true }, { id: 1, label: "Codex", checked: true }, { id: 2, label: "Antigravity", checked: true }];
     in-out property <[CheckItem]> filter-machines;
     in property <string> preview;
+    in property <Embed> embed;
     callback refresh();
     callback preview-report();
     callback send-report();
@@ -141,6 +161,7 @@ export global ScheduleData {
     // 預覽與立即試發（用表單目前的設定，不必先儲存）。
     in-out property <int> preview-language-index: 0;
     in property <string> preview;
+    in property <Embed> embed;
     callback preview-report();
     callback run-now();
 }
