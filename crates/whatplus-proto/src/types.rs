@@ -115,7 +115,7 @@ pub struct Destination {
 }
 
 /// 報告要包含的段落。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct ReportContent {
     pub totals: bool,
     pub by_tool: bool,
@@ -123,6 +123,50 @@ pub struct ReportContent {
     pub by_machine: bool,
     pub top_projects: bool,
     pub tokens: bool,
+    /// 「各模型」列出哪些模型（2026-12-03 加入；舊的設定沒有這欄，用預設值）。
+    #[serde(default)]
+    pub models: ModelListing,
+}
+
+/// 報告「各模型」段落要列出的模型；沒列出的併入「其他」。模型依費用由高到低排序。
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "value", rename_all = "snake_case")]
+pub enum ModelListing {
+    /// 全部列出（超過 Discord 欄位長度時，最後幾個仍會併入「其他」）。
+    All,
+    /// 只列出費用最高的幾個。
+    Top(u32),
+    /// 只列出費用至少這個金額（USD）的模型。
+    MinCost(f64),
+}
+
+impl Default for ModelListing {
+    fn default() -> Self {
+        ModelListing::Top(8)
+    }
+}
+
+impl ModelListing {
+    pub const MAX_TOP: u32 = 50;
+    pub const MAX_MIN_COST: f64 = 1_000_000.0;
+
+    pub fn validate(&self) -> Result<(), String> {
+        match *self {
+            ModelListing::All => Ok(()),
+            ModelListing::Top(n) if (1..=Self::MAX_TOP).contains(&n) => Ok(()),
+            ModelListing::Top(_) => Err(format!(
+                "number of models must be between 1 and {}",
+                Self::MAX_TOP
+            )),
+            ModelListing::MinCost(c) if c.is_finite() && c > 0.0 && c <= Self::MAX_MIN_COST => {
+                Ok(())
+            }
+            ModelListing::MinCost(_) => Err(format!(
+                "minimum model cost must be greater than 0 and at most {}",
+                Self::MAX_MIN_COST
+            )),
+        }
+    }
 }
 
 impl Default for ReportContent {
@@ -134,6 +178,7 @@ impl Default for ReportContent {
             by_machine: true,
             top_projects: false,
             tokens: true,
+            models: ModelListing::default(),
         }
     }
 }

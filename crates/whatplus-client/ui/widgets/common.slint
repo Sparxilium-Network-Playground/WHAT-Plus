@@ -1,6 +1,6 @@
 // 共用小元件：頁面外框、區段標題、表單列、面板、勾選清單、內容選項。
 import { Theme } from "../theme.slint";
-import { CheckBox, ScrollView } from "std-widgets.slint";
+import { CheckBox, ComboBox, LineEdit, ScrollView, SpinBox } from "std-widgets.slint";
 import { CheckItem, Content } from "../state.slint";
 
 export component Panel inherits Rectangle {
@@ -121,6 +121,18 @@ export component CheckList inherits VerticalLayout {
 // 報告內容選項。
 export component ContentOptions inherits VerticalLayout {
     in-out property <Content> content;
+    // 下拉選單等元件被使用者操作後會失去 binding；用本地屬性雙向綁定，content 從外面換掉時（例如開啟別的排程）再同步。
+    property <int> model-mode: root.content.model-mode;
+    property <int> model-top: root.content.model-top;
+    property <string> model-min-cost: root.content.model-min-cost;
+    changed content => {
+        root.model-mode = root.content.model-mode;
+        root.model-top = root.content.model-top;
+        root.model-min-cost = root.content.model-min-cost;
+    }
+    changed model-mode => { root.content.model-mode = root.model-mode; }
+    changed model-top => { root.content.model-top = root.model-top; }
+    changed model-min-cost => { root.content.model-min-cost = root.model-min-cost; }
     spacing: 2px;
     CheckBox {
         text: @tr("Total cost and tokens");
@@ -136,6 +148,44 @@ export component ContentOptions inherits VerticalLayout {
         text: @tr("By model");
         checked: root.content.by-model;
         toggled => { root.content.by-model = self.checked; }
+    }
+    if root.content.by-model: HorizontalLayout {
+        padding-left: 28px;
+        padding-bottom: 4px;
+        spacing: 8px;
+        alignment: start;
+        ComboBox {
+            width: 230px;
+            model: [@tr("Top models by cost"), @tr("All models"), @tr("Models costing at least")];
+            current-index <=> root.model-mode;
+        }
+        if root.model-mode == 0: SpinBox {
+            width: 110px;
+            minimum: 1;
+            maximum: 50;
+            value <=> root.model-top;
+        }
+        if root.model-mode == 0: Text {
+            text: @tr("models");
+            color: Theme.text-muted;
+            vertical-alignment: center;
+        }
+        if root.model-mode == 2: Text {
+            text: "US$";
+            color: Theme.text-muted;
+            vertical-alignment: center;
+        }
+        if root.model-mode == 2: LineEdit {
+            width: 100px;
+            input-type: decimal;
+            text <=> root.model-min-cost;
+        }
+        if root.model-mode != 1: Text {
+            text: @tr("Others are grouped as \"Other\".");
+            color: Theme.text-faint;
+            font-size: Theme.font-small;
+            vertical-alignment: center;
+        }
     }
     CheckBox {
         text: @tr("By machine");

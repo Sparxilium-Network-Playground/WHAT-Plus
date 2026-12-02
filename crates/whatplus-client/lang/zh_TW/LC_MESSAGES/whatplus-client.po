@@ -518,3 +518,18 @@ msgstr "最大化"
 
 msgid "Close"
 msgstr "關閉"
+
+msgid "Top models by cost"
+msgstr "列出費用最高的"
+
+msgid "All models"
+msgstr "列出全部模型"
+
+msgid "Models costing at least"
+msgstr "列出費用至少"
+
+msgid "Others are grouped as \"Other\"."
+msgstr "其餘併入「其他」。"
+
+msgid "models"
+msgstr "個模型"

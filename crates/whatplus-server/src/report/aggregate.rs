@@ -8,16 +8,13 @@ use crate::db::StoredRecord;
 
 /// 報告中專案排行的筆數。
 pub const TOP_PROJECTS: usize = 5;
-/// 各模型最多列出幾筆，其餘併入「其他」。
-pub const MAX_MODELS: usize = 8;
 
 #[derive(Debug, Clone, Default)]
 pub struct ReportData {
     pub totals: UsageTotals,
     pub by_tool: Vec<(Source, UsageTotals)>,
-    /// 依費用由高到低。
+    /// 依費用由高到低，全部的模型；要列出幾個由報告內容的設定決定。
     pub by_model: Vec<(String, UsageTotals)>,
-    pub other_models: Option<UsageTotals>,
     pub by_machine: Vec<(String, UsageTotals)>,
     /// (機器, 專案, 用量)
     pub top_projects: Vec<(String, String, UsageTotals)>,
@@ -66,15 +63,7 @@ pub fn aggregate(records: &[StoredRecord]) -> ReportData {
         .into_iter()
         .filter_map(|s| tools.remove(&s).map(|t| (s, t)))
         .collect();
-    let mut models = sorted_by_cost(models);
-    if models.len() > MAX_MODELS {
-        let mut other = UsageTotals::default();
-        for (_, t) in models.drain(MAX_MODELS..) {
-            other.merge(&t);
-        }
-        data.other_models = Some(other);
-    }
-    data.by_model = models;
+    data.by_model = sorted_by_cost(models);
     data.by_machine = sorted_by_cost(machines);
     data.top_projects = sorted_by_cost(projects)
         .into_iter()

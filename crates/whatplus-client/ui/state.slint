@@ -45,6 +45,10 @@ export struct Content {
     by-machine: bool,
     top-projects: bool,
     tokens: bool,
+    // 各模型：0 = 費用最高的幾個、1 = 全部、2 = 費用至少某金額
+    model-mode: int,
+    model-top: int,
+    model-min-cost: string,
 }
 
 export struct KeyValueRow {
@@ -83,7 +87,7 @@ export global PushData {
     in-out property <int> send-language-index: 0;
     // 預覽語言（只在發送語言為「各頻道自己的語言」時使用）：0＝English、1＝繁體中文。
     in-out property <int> language-index: 0;
-    in-out property <Content> content: { totals: true, by-tool: true, by-model: true, by-machine: true, top-projects: false, tokens: true };
+    in-out property <Content> content: { totals: true, by-tool: true, by-model: true, by-machine: true, top-projects: false, tokens: true, model-mode: 0, model-top: 8, model-min-cost: "1" };
     in-out property <[CheckItem]> destinations;
     in property <string> preview;
     callback refresh();
@@ -111,7 +115,7 @@ export global ScheduleData {
     in-out property <int> hour: 9;
     in-out property <int> minute: 0;
     in-out property <bool> enabled: true;
-    in-out property <Content> content: { totals: true, by-tool: true, by-model: true, by-machine: true, top-projects: false, tokens: true };
+    in-out property <Content> content: { totals: true, by-tool: true, by-model: true, by-machine: true, top-projects: false, tokens: true, model-mode: 0, model-top: 8, model-min-cost: "1" };
     in-out property <[CheckItem]> destinations;
     callback refresh();
     callback select(int);

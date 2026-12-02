@@ -1,11 +1,22 @@
 //! 協定型別 ↔ Slint 結構。
 
 use slint::{ModelRc, SharedString, VecModel};
-use whatplus_proto::{Destination, Language, ManualRange, ReportContent, ScheduleKind};
+use whatplus_proto::{
+    Destination, Language, ManualRange, ModelListing, ReportContent, ScheduleKind,
+};
 
 use crate::{CheckItem, Content};
 
+/// 介面上沒選到的模式也保留合理的預設值，切換過去時不會是空的。
+const DEFAULT_TOP: u32 = 8;
+const DEFAULT_MIN_COST: &str = "1";
+
 pub fn content_to_ui(c: ReportContent) -> Content {
+    let (mode, top, min_cost) = match c.models {
+        ModelListing::Top(n) => (0, n, DEFAULT_MIN_COST.to_string()),
+        ModelListing::All => (1, DEFAULT_TOP, DEFAULT_MIN_COST.to_string()),
+        ModelListing::MinCost(v) => (2, DEFAULT_TOP, v.to_string()),
+    };
     Content {
         totals: c.totals,
         by_tool: c.by_tool,
@@ -13,10 +24,19 @@ pub fn content_to_ui(c: ReportContent) -> Content {
         by_machine: c.by_machine,
         top_projects: c.top_projects,
         tokens: c.tokens,
+        model_mode: mode,
+        model_top: top as i32,
+        model_min_cost: min_cost.into(),
     }
 }
 
+/// 金額格式不對時送 0，由伺服器回報錯誤。
 pub fn content_from_ui(c: &Content) -> ReportContent {
+    let models = match c.model_mode {
+        1 => ModelListing::All,
+        2 => ModelListing::MinCost(c.model_min_cost.trim().parse().unwrap_or(0.0)),
+        _ => ModelListing::Top(c.model_top.max(0) as u32),
+    };
     ReportContent {
         totals: c.totals,
         by_tool: c.by_tool,
@@ -24,6 +44,7 @@ pub fn content_from_ui(c: &Content) -> ReportContent {
         by_machine: c.by_machine,
         top_projects: c.top_projects,
         tokens: c.tokens,
+        models,
     }
 }
 

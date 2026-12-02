@@ -1,10 +1,10 @@
 //! 報告內容（每種語言一份措辭），產生成 [`Card`]。資料值一律先經 [`crate::sanitize::clean`]。
 
 use what_core::UsageTotals;
-use whatplus_proto::{Language, ReportContent};
+use whatplus_proto::{Language, ModelListing, ReportContent};
 
 use super::aggregate::ReportData;
-use super::card::{COLOR_EMPTY, COLOR_REPORT, COLOR_TEST, Card};
+use super::card::{COLOR_EMPTY, COLOR_REPORT, COLOR_TEST, Card, FIELD_VALUE_LIMIT};
 use super::period::{Period, ReportKind};
 use crate::sanitize::clean;
 
@@ -166,15 +166,7 @@ pub fn render(
         card.field(t.by_tool, &lines);
     }
     if content.by_model && !data.by_model.is_empty() {
-        let mut lines: Vec<String> = data
-            .by_model
-            .iter()
-            .map(|(model, u)| line(t, &clean(model, NAME_LIMIT), u, tok))
-            .collect();
-        if let Some(other) = &data.other_models {
-            lines.push(line(t, t.other, other, tok));
-        }
-        card.field(t.by_model, &lines);
+        card.field(t.by_model, &model_lines(t, &data.by_model, content.models, tok));
     }
     if content.by_machine && !data.by_machine.is_empty() {
         let lines: Vec<String> = data
@@ -200,6 +192,38 @@ pub fn render(
         card.field(t.top_projects, &lines);
     }
     card.fit()
+}
+
+/// 依設定列出模型，其餘併入「其他」；整段超過 Discord 欄位長度時，從費用最低的開始併入「其他」。
+fn model_lines(
+    t: &Texts,
+    models: &[(String, UsageTotals)],
+    listing: ModelListing,
+    tok: bool,
+) -> Vec<String> {
+    let mut shown = match listing {
+        ModelListing::All => models.len(),
+        ModelListing::Top(n) => models.len().min(n as usize),
+        ModelListing::MinCost(min) => models.iter().take_while(|(_, u)| u.cost_usd >= min).count(),
+    };
+    loop {
+        let mut lines: Vec<String> = models[..shown]
+            .iter()
+            .map(|(model, u)| line(t, &clean(model, NAME_LIMIT), u, tok))
+            .collect();
+        if shown < models.len() {
+            let mut other = UsageTotals::default();
+            for (_, u) in &models[shown..] {
+                other.merge(u);
+            }
+            lines.push(line(t, t.other, &other, tok));
+        }
+        let length: usize = lines.iter().map(|l| l.chars().count() + 1).sum();
+        if length <= FIELD_VALUE_LIMIT || shown == 0 {
+            return lines;
+        }
+        shown -= 1;
+    }
 }
 
 /// 「這個頻道已設定為報告目的地」的測試卡片。
@@ -257,6 +281,39 @@ mod tests {
         // `#` 會被跳脫成 `\#`（Markdown），顯示時仍是 `#`。
         assert!(card.description.contains("Server / \\#dev"));
         assert!(!card.description.contains("@everyone"));
+    }
+
+    fn usage(cost: f64) -> UsageTotals {
+        UsageTotals {
+            cost_usd: cost,
+            requests: 1,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn model_listing() {
+        let models: Vec<(String, UsageTotals)> = [5.0, 2.0, 0.5, 0.1]
+            .iter()
+            .enumerate()
+            .map(|(i, c)| (format!("m{i}"), usage(*c)))
+            .collect();
+        let lines = |l| model_lines(&EN, &models, l, false);
+        assert_eq!(lines(ModelListing::All).len(), 4);
+        let top = lines(ModelListing::Top(2));
+        assert_eq!(top.len(), 3);
+        assert!(top[2].contains("Other") && top[2].contains("$0.60"));
+        let min = lines(ModelListing::MinCost(1.0));
+        assert_eq!(min.len(), 3);
+        assert!(min[1].contains("m1"));
+        // 全部列出但超過欄位長度時，最後的模型併入「其他」。
+        let many: Vec<(String, UsageTotals)> = (0..100)
+            .map(|i| (format!("model-with-a-long-name-{i:03}"), usage(100.0 - i as f64)))
+            .collect();
+        let all = model_lines(&EN, &many, ModelListing::All, true);
+        let length: usize = all.iter().map(|l| l.chars().count() + 1).sum();
+        assert!(length <= FIELD_VALUE_LIMIT);
+        assert!(all.last().unwrap().contains("Other"));
     }
 
     #[test]
