@@ -13,7 +13,7 @@ use crate::report::{self, card::Card, period::Period};
 pub async fn send_report(
     app: &App,
     period: &Period,
-    content: ReportContent,
+    content: &ReportContent,
     destinations: &[Destination],
     language: Option<Language>,
 ) -> Result<Vec<String>> {

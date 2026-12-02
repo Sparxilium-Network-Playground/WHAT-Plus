@@ -114,8 +114,8 @@ pub struct Destination {
     pub last_result: Option<String>,
 }
 
-/// 報告要包含的段落。
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+/// 報告要包含的段落與篩選。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReportContent {
     pub totals: bool,
     pub by_tool: bool,
@@ -126,6 +126,16 @@ pub struct ReportContent {
     /// 「各模型」列出哪些模型（2026-12-03 加入；舊的設定沒有這欄，用預設值）。
     #[serde(default)]
     pub models: ModelListing,
+    /// 只統計這些機器與工具（空的代表全部；2026-12-03 加入）。
+    #[serde(default)]
+    pub filter: what_query::AnalysisFilter,
+}
+
+impl ReportContent {
+    pub fn validate(&self) -> Result<(), String> {
+        self.models.validate()?;
+        self.filter.validate()
+    }
 }
 
 /// 報告「各模型」段落要列出的模型；沒列出的併入「其他」。模型依費用由高到低排序。
@@ -179,6 +189,7 @@ impl Default for ReportContent {
             top_projects: false,
             tokens: true,
             models: ModelListing::default(),
+            filter: what_query::AnalysisFilter::default(),
         }
     }
 }

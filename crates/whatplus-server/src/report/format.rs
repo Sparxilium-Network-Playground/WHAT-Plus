@@ -1,6 +1,7 @@
 //! 報告內容（每種語言一份措辭），產生成 [`Card`]。資料值一律先經 [`crate::sanitize::clean`]。
 
-use what_core::UsageTotals;
+use what_core::{Source, UsageTotals};
+use what_query::AnalysisFilter;
 use whatplus_proto::{Language, ModelListing, ReportContent};
 
 use super::aggregate::ReportData;
@@ -26,6 +27,7 @@ struct Texts {
     token_detail: &'static str,
     no_usage: &'static str,
     pricing_missing: &'static str,
+    only: &'static str,
 }
 
 const EN: Texts = Texts {
@@ -44,6 +46,7 @@ const EN: Texts = Texts {
     token_detail: "input {i} · output {o} · cache write {cw} · cache read {cr}",
     no_usage: "No usage recorded in this period.",
     pricing_missing: "Some models have no price data; costs may be underestimated.",
+    only: "Only",
 };
 
 const ZH_TW: Texts = Texts {
@@ -62,6 +65,7 @@ const ZH_TW: Texts = Texts {
     token_detail: "輸入 {i} · 輸出 {o} · 快取寫入 {cw} · 快取讀取 {cr}",
     no_usage: "這段期間沒有用量紀錄。",
     pricing_missing: "部分模型沒有價格資料，費用可能低估。",
+    only: "只包含",
 };
 
 fn texts(lang: Language) -> &'static Texts {
@@ -103,7 +107,7 @@ pub fn render(
     data: &ReportData,
     period: &Period,
     timezone: &str,
-    content: ReportContent,
+    content: &ReportContent,
     lang: Language,
 ) -> Card {
     let t = texts(lang);
@@ -118,6 +122,9 @@ pub fn render(
         period.label(),
         clean(timezone, NAME_LIMIT)
     )];
+    if !content.filter.is_all() {
+        description.push(format!("_{}: {}_", t.only, filter_text(&content.filter)));
+    }
 
     if data.totals.requests == 0 {
         description.push(String::new());
@@ -194,6 +201,33 @@ pub fn render(
     card.fit()
 }
 
+/// 篩選條件的說明，例如 `desktop, laptop · Claude Code`。名稱太多時只列前幾個。
+fn filter_text(filter: &AnalysisFilter) -> String {
+    const MAX_NAMES: usize = 10;
+    let mut parts = Vec::new();
+    if !filter.machines.is_empty() {
+        let mut names: Vec<String> = filter
+            .machines
+            .iter()
+            .take(MAX_NAMES)
+            .map(|m| clean(m, NAME_LIMIT))
+            .collect();
+        if filter.machines.len() > MAX_NAMES {
+            names.push(format!("+{}", filter.machines.len() - MAX_NAMES));
+        }
+        parts.push(names.join(", "));
+    }
+    if !filter.sources.is_empty() {
+        let tools: Vec<&str> = Source::ALL
+            .into_iter()
+            .filter(|s| filter.sources.contains(s))
+            .map(|s| s.display_name())
+            .collect();
+        parts.push(tools.join(", "));
+    }
+    parts.join(" · ")
+}
+
 /// 依設定列出模型，其餘併入「其他」；整段超過 Discord 欄位長度時，從費用最低的開始併入「其他」。
 fn model_lines(
     t: &Texts,
@@ -258,7 +292,7 @@ mod tests {
             &ReportData::default(),
             &p,
             "Asia/Taipei",
-            ReportContent::default(),
+            &ReportContent::default(),
             Language::En,
         );
         assert!(en.description.contains("No usage"));
@@ -268,7 +302,7 @@ mod tests {
             &ReportData::default(),
             &p,
             "Asia/Taipei",
-            ReportContent::default(),
+            &ReportContent::default(),
             Language::ZhTw,
         );
         assert!(zh.description.contains("沒有用量"));
@@ -289,6 +323,18 @@ mod tests {
             requests: 1,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn filter_line() {
+        let now: jiff::Zoned = "2026-11-13T10:00:00+08:00[Asia/Taipei]".parse().unwrap();
+        let p = manual_period(ManualRange::Today, &now).unwrap();
+        let mut content = ReportContent::default();
+        content.filter.machines = vec!["desktop".into()];
+        content.filter.sources = vec![Source::Codex, Source::ClaudeCode];
+        let data = ReportData::default();
+        let card = render(&data, &p, "Asia/Taipei", &content, Language::En);
+        assert!(card.description.contains("_Only: desktop · Claude Code, Codex_"));
     }
 
     #[test]

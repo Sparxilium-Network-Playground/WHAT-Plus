@@ -51,6 +51,37 @@ pub struct AnalysisFilter {
     pub machines: Vec<String>,
 }
 
+impl AnalysisFilter {
+    /// 最多可以指定的機器數與名稱長度。
+    pub const MAX_MACHINES: usize = 200;
+    pub const MAX_NAME_CHARS: usize = 200;
+
+    pub fn validate(&self) -> Result<(), String> {
+        if self.machines.len() > Self::MAX_MACHINES
+            || self
+                .machines
+                .iter()
+                .any(|m| m.chars().count() > Self::MAX_NAME_CHARS)
+        {
+            return Err("too many machines or machine name too long".into());
+        }
+        Ok(())
+    }
+
+    /// 沒有任何限制。
+    pub fn is_all(&self) -> bool {
+        self.sources.is_empty() && self.machines.is_empty()
+    }
+
+    pub fn has_machine(&self, name: &str) -> bool {
+        self.machines.is_empty() || self.machines.iter().any(|m| m == name)
+    }
+
+    pub fn has_source(&self, source: Source) -> bool {
+        self.sources.is_empty() || self.sources.contains(&source)
+    }
+}
+
 /// 進行中的計費區塊（總覽頁的卡片）。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ActiveBlock {

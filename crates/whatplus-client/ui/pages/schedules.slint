@@ -2,7 +2,7 @@
 import { Theme } from "../theme.slint";
 import { Button, ComboBox, LineEdit, SpinBox, CheckBox } from "std-widgets.slint";
 import { ScheduleData, StatusBar } from "../state.slint";
-import { PageFrame, SectionHeader, FormRow, Panel, Hint, CheckList, ContentOptions, ListRow } from "../widgets/common.slint";
+import { PageFrame, SectionHeader, FormRow, Panel, Hint, CheckList, ContentOptions, FilterOptions, ListRow } from "../widgets/common.slint";
 
 component ScheduleForm inherits VerticalLayout {
     spacing: Theme.gap;
@@ -58,6 +58,13 @@ component ScheduleForm inherits VerticalLayout {
         label: @tr("Contents");
         ContentOptions {
             content <=> ScheduleData.content;
+        }
+    }
+    FormRow {
+        label: @tr("Include");
+        FilterOptions {
+            sources <=> ScheduleData.filter-sources;
+            machines <=> ScheduleData.filter-machines;
         }
     }
     FormRow {

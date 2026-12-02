@@ -22,7 +22,7 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
             let d = ui.global::<PushData>();
             let req = Request::PreviewReport {
                 range: range_from_index(d.get_range_index()),
-                content: content_from_ui(&d.get_content()),
+                content: report_content(&d),
                 language: send_language(d.get_send_language_index())
                     .unwrap_or_else(|| language_from_index(d.get_language_index())),
             };
@@ -45,7 +45,7 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
             }
             let req = Request::SendReport {
                 range: range_from_index(d.get_range_index()),
-                content: content_from_ui(&d.get_content()),
+                content: report_content(&d),
                 destination_ids: ids,
                 language: send_language(d.get_send_language_index()),
             };
@@ -62,6 +62,11 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
             });
         });
     }
+}
+
+fn report_content(d: &PushData) -> whatplus_proto::ReportContent {
+    let filter = super::report_filter::from_ui(&d.get_filter_sources(), &d.get_filter_machines());
+    content_from_ui(&d.get_content(), filter)
 }
 
 /// 發送語言選單：0＝各頻道自己的語言（`None`），其餘依序為 English、繁體中文。

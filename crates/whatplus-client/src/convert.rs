@@ -31,7 +31,7 @@ pub fn content_to_ui(c: ReportContent) -> Content {
 }
 
 /// 金額格式不對時送 0，由伺服器回報錯誤。
-pub fn content_from_ui(c: &Content) -> ReportContent {
+pub fn content_from_ui(c: &Content, filter: what_query::AnalysisFilter) -> ReportContent {
     let models = match c.model_mode {
         1 => ModelListing::All,
         2 => ModelListing::MinCost(c.model_min_cost.trim().parse().unwrap_or(0.0)),
@@ -45,6 +45,7 @@ pub fn content_from_ui(c: &Content) -> ReportContent {
         top_projects: c.top_projects,
         tokens: c.tokens,
         models,
+        filter,
     }
 }
 

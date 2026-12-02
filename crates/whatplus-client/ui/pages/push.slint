@@ -2,7 +2,7 @@
 import { Theme } from "../theme.slint";
 import { Button, ComboBox } from "std-widgets.slint";
 import { PushData, StatusBar } from "../state.slint";
-import { PageFrame, SectionHeader, FormRow, Panel, Hint, CheckList, ContentOptions } from "../widgets/common.slint";
+import { PageFrame, SectionHeader, FormRow, Panel, Hint, CheckList, ContentOptions, FilterOptions } from "../widgets/common.slint";
 
 export component PushPage inherits PageFrame {
     title: @tr("Send report now");
@@ -30,6 +30,13 @@ export component PushPage inherits PageFrame {
         label: @tr("Contents");
         ContentOptions {
             content <=> PushData.content;
+        }
+    }
+    FormRow {
+        label: @tr("Include");
+        FilterOptions {
+            sources <=> PushData.filter-sources;
+            machines <=> PushData.filter-machines;
         }
     }
 

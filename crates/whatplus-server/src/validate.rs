@@ -49,7 +49,7 @@ pub fn schedule(s: &Schedule, known_destinations: &[i64]) -> Result<Schedule, St
     let mut s = s.clone();
     s.name = name("name", &s.name)?;
     s.kind.validate()?;
-    s.content.models.validate()?;
+    s.content.validate()?;
     if s.destination_ids.is_empty() {
         return Err("select at least one destination".into());
     }

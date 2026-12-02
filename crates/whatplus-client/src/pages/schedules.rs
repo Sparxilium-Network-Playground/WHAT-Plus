@@ -7,6 +7,7 @@ use crate::convert::{
     checked_ids, content_from_ui, content_to_ui, destination_checks, schedule_fields,
     schedule_kind, schedule_summary,
 };
+use super::report_filter;
 use crate::ctx::Ctx;
 use crate::{AppWindow, ScheduleData, ScheduleRow};
 
@@ -77,8 +78,15 @@ fn clear_form(ctx: &Ctx, ui: &AppWindow) {
     d.set_hour(9);
     d.set_minute(0);
     d.set_enabled(true);
-    d.set_content(content_to_ui(ReportContent::default()));
+    set_content(ctx, &d, ReportContent::default());
     d.set_destinations(destination_checks(&ctx.cache().destinations, &[]));
+}
+
+fn set_content(ctx: &Ctx, d: &ScheduleData, content: ReportContent) {
+    let known = ctx.cache().machines.clone();
+    d.set_filter_sources(report_filter::sources_ui(&content.filter));
+    d.set_filter_machines(report_filter::machines_ui(&known, &content.filter));
+    d.set_content(content_to_ui(content));
 }
 
 fn fill_form(ctx: &Ctx, ui: &AppWindow, s: &Schedule) {
@@ -91,7 +99,7 @@ fn fill_form(ctx: &Ctx, ui: &AppWindow, s: &Schedule) {
     d.set_hour(hour);
     d.set_minute(minute);
     d.set_enabled(s.enabled);
-    d.set_content(content_to_ui(s.content));
+    set_content(ctx, &d, s.content.clone());
     d.set_destinations(destination_checks(
         &ctx.cache().destinations,
         &s.destination_ids,
@@ -111,7 +119,10 @@ fn save(ctx: &Ctx) {
             d.get_minute(),
         ),
         destination_ids: checked_ids(&d.get_destinations()),
-        content: content_from_ui(&d.get_content()),
+        content: content_from_ui(
+            &d.get_content(),
+            report_filter::from_ui(&d.get_filter_sources(), &d.get_filter_machines()),
+        ),
         enabled: d.get_enabled(),
         last_run_at: None,
     };

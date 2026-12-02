@@ -533,3 +533,15 @@ msgstr "其餘併入「其他」。"
 
 msgid "models"
 msgstr "個模型"
+
+msgid "Include"
+msgstr "包含"
+
+msgid "Tools"
+msgstr "工具"
+
+msgid "All checked (or none) includes everything, including machines added later."
+msgstr "全部勾選（或全部不勾）代表全部包含，之後新增的機器也會包含。"
+
+msgid "No machines yet."
+msgstr "還沒有來源機器。"

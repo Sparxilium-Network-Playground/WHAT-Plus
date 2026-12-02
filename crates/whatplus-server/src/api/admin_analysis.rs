@@ -8,9 +8,6 @@ use whatplus_proto::{Response, Role};
 use super::{ApiError, ApiResult};
 use crate::app::App;
 
-/// 篩選最多可以指定的機器數與名稱長度。
-const MAX_MACHINES: usize = 200;
-const MAX_NAME_CHARS: usize = 200;
 /// 範圍的天數或月數上限。
 const MAX_RANGE_COUNT: u32 = 3660;
 
@@ -31,7 +28,7 @@ pub fn analyze(app: &App, query: AnalysisQuery, filter: AnalysisFilter) -> ApiRe
         .store
         .records_between(since, until)?
         .into_iter()
-        .filter(|r| filter.machines.is_empty() || filter.machines.contains(&r.agent_name))
+        .filter(|r| filter.has_machine(&r.agent_name))
         .map(|r| r.record)
         .collect();
     let result = what_query::run(&records, &filter, &ctx, &query);
@@ -51,14 +48,7 @@ pub fn analyze(app: &App, query: AnalysisQuery, filter: AnalysisFilter) -> ApiRe
 
 fn validate(query: &AnalysisQuery, filter: &AnalysisFilter) -> Result<(), ApiError> {
     let bad = |m: &str| Err(ApiError::User(m.to_string()));
-    if filter.machines.len() > MAX_MACHINES
-        || filter
-            .machines
-            .iter()
-            .any(|m| m.chars().count() > MAX_NAME_CHARS)
-    {
-        return bad("too many machines or machine name too long");
-    }
+    filter.validate().map_err(ApiError::User)?;
     let range = match query {
         AnalysisQuery::Overview { range_days } => Some(RangePreset::LastDays(*range_days)),
         AnalysisQuery::Periods { range, .. }

@@ -16,6 +16,8 @@ pub struct Cache {
     pub destinations: Vec<Destination>,
     pub schedules: Vec<Schedule>,
     pub guilds: Vec<DiscordGuild>,
+    /// 來源機器名稱（報告篩選用）。
+    pub machines: Vec<String>,
 }
 
 #[derive(Clone)]

@@ -8,6 +8,7 @@ mod prefs;
 mod price_list;
 mod pricing;
 mod push;
+mod report_filter;
 mod schedules;
 mod status;
 
@@ -34,6 +35,7 @@ pub fn refresh_all(ctx: &Ctx) {
     pricing::refresh(ctx);
     price_list::search(ctx);
     machines::refresh(ctx);
+    report_filter::refresh_machines(ctx);
     crate::analysis::load(ctx);
 }
 

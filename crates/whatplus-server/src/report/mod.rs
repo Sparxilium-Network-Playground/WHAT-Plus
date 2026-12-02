@@ -17,10 +17,15 @@ pub fn build(
     store: &Store,
     period: &Period,
     timezone: &str,
-    content: ReportContent,
+    content: &ReportContent,
     lang: Language,
 ) -> Result<Card> {
-    let records = store.records_between(period.start.timestamp(), period.end.timestamp())?;
+    let filter = &content.filter;
+    let records: Vec<_> = store
+        .records_between(period.start.timestamp(), period.end.timestamp())?
+        .into_iter()
+        .filter(|r| filter.has_machine(&r.agent_name) && filter.has_source(r.record.source))
+        .collect();
     let data = aggregate::aggregate(&records);
     Ok(format::render(&data, period, timezone, content, lang))
 }

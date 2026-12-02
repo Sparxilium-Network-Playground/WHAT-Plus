@@ -204,6 +204,45 @@ export component ContentOptions inherits VerticalLayout {
     }
 }
 
+// 報告篩選：工具與機器。全部勾選或全部不勾都代表不限。
+export component FilterOptions inherits VerticalLayout {
+    in-out property <[CheckItem]> sources;
+    in-out property <[CheckItem]> machines;
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 40px;
+        alignment: start;
+        VerticalLayout {
+            spacing: 2px;
+            alignment: start;
+            Text {
+                text: @tr("Tools");
+                color: Theme.text-muted;
+                font-size: Theme.font-small;
+            }
+            CheckList {
+                items <=> root.sources;
+            }
+        }
+        VerticalLayout {
+            spacing: 2px;
+            alignment: start;
+            Text {
+                text: @tr("Machines");
+                color: Theme.text-muted;
+                font-size: Theme.font-small;
+            }
+            CheckList {
+                items <=> root.machines;
+                empty-text: @tr("No machines yet.");
+            }
+        }
+    }
+    Hint {
+        text: @tr("All checked (or none) includes everything, including machines added later.");
+    }
+}
+
 // 表格的一列：左側主要文字＋次要文字，右側放按鈕。
 export component ListRow inherits Rectangle {
     in property <string> title;

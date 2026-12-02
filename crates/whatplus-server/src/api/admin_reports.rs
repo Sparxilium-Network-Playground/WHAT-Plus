@@ -108,13 +108,13 @@ pub fn delete_schedule(app: &App, id: i64) -> ApiResult {
 }
 
 pub fn preview(app: &App, range: ManualRange, content: ReportContent, lang: Language) -> ApiResult {
-    content.models.validate().map_err(ApiError::User)?;
+    content.validate().map_err(ApiError::User)?;
     let period = manual_period(range, &app.now())?;
     let card = report::build(
         &app.store,
         &period,
         &app.settings.timezone_name,
-        content,
+        &content,
         lang,
     )?;
     Ok(Response::Preview {
@@ -130,12 +130,12 @@ pub async fn send(
     ids: &[i64],
     language: Option<Language>,
 ) -> ApiResult {
-    content.models.validate().map_err(ApiError::User)?;
+    content.validate().map_err(ApiError::User)?;
     if ids.is_empty() {
         return Err(ApiError::User("select at least one destination".into()));
     }
     let destinations = pick_destinations(app, ids)?;
     let period = manual_period(range, &app.now())?;
-    let results = send_report(app, &period, content, &destinations, language).await?;
+    let results = send_report(app, &period, &content, &destinations, language).await?;
     Ok(Response::Sent { results })
 }
