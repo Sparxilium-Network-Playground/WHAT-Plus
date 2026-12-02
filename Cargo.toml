@@ -13,6 +13,7 @@ publish = false
 what-core = { path = "crates/what-core" }
 what-sources = { path = "crates/what-sources" }
 what-pricing = { path = "crates/what-pricing" }
+what-query = { path = "crates/what-query" }
 whatplus-proto = { path = "crates/whatplus-proto" }
 whatplus-ssh = { path = "crates/whatplus-ssh" }
 whatplus-term = { path = "crates/whatplus-term" }

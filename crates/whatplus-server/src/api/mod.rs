@@ -1,5 +1,6 @@
 //! 請求處理。依連線公鑰的角色決定可執行的請求（agent 只能上傳）。
 
+mod admin_analysis;
 mod admin_diagnostics;
 mod admin_keys;
 mod admin_pricing;
@@ -38,6 +39,7 @@ pub fn request_name(req: &Request) -> &'static str {
         Request::UpdatePricing => "update_pricing",
         Request::SearchPrices { .. } => "search_prices",
         Request::GetDiagnostics => "get_diagnostics",
+        Request::Analyze { .. } => "analyze",
     }
 }
 
@@ -93,6 +95,7 @@ pub async fn handle(app: &App, who: &Identity, req: Request) -> Response {
         Request::UpdatePricing => admin_pricing::update_now(app).await,
         Request::SearchPrices { query } => admin_pricing::search(app, &query),
         Request::GetDiagnostics => admin_diagnostics::get(app),
+        Request::Analyze { query, filter } => admin_analysis::analyze(app, query, filter),
     };
     result.unwrap_or_else(|e| e.into_response())
 }

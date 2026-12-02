@@ -262,6 +262,35 @@ async fn tofu_roles_and_upload() {
     assert!(text.contains("desktop | claude-code |"), "{text}");
     assert!(!text.contains("ssh-ed25519 AAAA"), "{text}");
 
+    // 用量分析：全部機器有今天的費用，篩選不存在的機器則為 0；範圍 0 天被拒絕。
+    let analyze = |machines: Vec<String>, range_days: u32| Request::Analyze {
+        query: what_query::AnalysisQuery::Overview { range_days },
+        filter: what_query::AnalysisFilter {
+            sources: vec![],
+            machines,
+        },
+    };
+    let today_cost = |resp: Response| match resp {
+        Response::Analysis {
+            result, machines, ..
+        } => {
+            assert_eq!(machines, vec!["desktop".to_string()]);
+            match *result {
+                what_query::AnalysisResult::Overview { overview, .. } => overview.today.cost_usd,
+                other => panic!("{other:?}"),
+            }
+        }
+        other => panic!("{other:?}"),
+    };
+    let all = admin.request(analyze(vec![], 30)).await.unwrap();
+    assert!(today_cost(all) > 0.25);
+    let none = admin
+        .request(analyze(vec!["nobody".into()], 30))
+        .await
+        .unwrap();
+    assert_eq!(today_cost(none), 0.0);
+    assert!(admin.request(analyze(vec![], 0)).await.is_err());
+
     // 搜尋價格表；過長的關鍵字被拒絕。
     let Response::PriceList { models, total } = admin
         .request(Request::SearchPrices {

@@ -1,0 +1,15 @@
+[package]
+name = "what-query"
+description = "用量分析查詢（總覽、期間報表、專案、Session、計費區塊）：伺服器計算、客戶端顯示共用的型別"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+what-core.workspace = true
+serde.workspace = true
+jiff.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

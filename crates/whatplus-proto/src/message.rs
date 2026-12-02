@@ -88,6 +88,12 @@ pub enum Request {
     },
     /// 除錯資料（伺服器狀態、價格表、各機器各模型的紀錄統計、最近的 log），純文字。
     GetDiagnostics,
+    /// 用量分析（總覽、期間報表、專案、Session、計費區塊），由伺服器依篩選條件計算。
+    Analyze {
+        query: what_query::AnalysisQuery,
+        #[serde(default)]
+        filter: what_query::AnalysisFilter,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -150,6 +156,13 @@ pub enum Response {
     },
     Diagnostics {
         text: String,
+    },
+    Analysis {
+        result: Box<what_query::AnalysisResult>,
+        /// 伺服器的時區（IANA 名稱），日期與時間都以此計算。
+        timezone: String,
+        /// 所有啟用中的來源機器名稱（篩選用）。
+        machines: Vec<String>,
     },
 }
 

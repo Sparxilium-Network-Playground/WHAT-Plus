@@ -6985,6 +6985,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "what-query"
+version = "0.2.0"
+dependencies = [
+ "jiff",
+ "serde",
+ "serde_json",
+ "what-core",
+]
+
+[[package]]
 name = "what-sources"
 version = "0.2.0"
 dependencies = [
@@ -7050,6 +7060,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "what-core",
+ "what-query",
 ]
 
 [[package]]
@@ -7074,6 +7085,7 @@ dependencies = [
  "ureq",
  "what-core",
  "what-pricing",
+ "what-query",
  "whatplus-proto",
  "whatplus-ssh",
  "whatplus-term",
