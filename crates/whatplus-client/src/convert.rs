@@ -24,6 +24,7 @@ pub fn content_to_ui(c: ReportContent) -> Content {
         by_machine: c.by_machine,
         top_projects: c.top_projects,
         tokens: c.tokens,
+        compare: c.compare,
         model_mode: mode,
         model_top: top as i32,
         model_min_cost: min_cost.into(),
@@ -44,6 +45,7 @@ pub fn content_from_ui(c: &Content, filter: what_query::AnalysisFilter) -> Repor
         by_machine: c.by_machine,
         top_projects: c.top_projects,
         tokens: c.tokens,
+        compare: c.compare,
         models,
         filter,
     }

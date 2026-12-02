@@ -126,9 +126,16 @@ pub struct ReportContent {
     /// 「各模型」列出哪些模型（2026-12-03 加入；舊的設定沒有這欄，用預設值）。
     #[serde(default)]
     pub models: ModelListing,
+    /// 總計旁顯示與上一期的差距（2026-12-03 加入；舊的設定沒有這欄，預設開啟）。
+    #[serde(default = "default_true")]
+    pub compare: bool,
     /// 只統計這些機器與工具（空的代表全部；2026-12-03 加入）。
     #[serde(default)]
     pub filter: what_query::AnalysisFilter,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl ReportContent {
@@ -189,6 +196,7 @@ impl Default for ReportContent {
             top_projects: false,
             tokens: true,
             models: ModelListing::default(),
+            compare: true,
             filter: what_query::AnalysisFilter::default(),
         }
     }

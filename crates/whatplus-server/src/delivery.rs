@@ -28,13 +28,7 @@ pub async fn send_report(
         let card = match cards.get(&lang) {
             Some(c) => c.clone(),
             None => {
-                let t = report::build(
-                    &app.store,
-                    period,
-                    &app.settings.timezone_name,
-                    content,
-                    lang,
-                )?;
+                let t = report::build(app, period, content, lang)?;
                 cards.insert(lang, t.clone());
                 t
             }

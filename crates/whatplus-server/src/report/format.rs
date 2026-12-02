@@ -28,6 +28,9 @@ struct Texts {
     no_usage: &'static str,
     pricing_missing: &'static str,
     only: &'static str,
+    previous: &'static str,
+    same_point: &'static str,
+    no_usage_short: &'static str,
 }
 
 const EN: Texts = Texts {
@@ -47,6 +50,9 @@ const EN: Texts = Texts {
     no_usage: "No usage recorded in this period.",
     pricing_missing: "Some models have no price data; costs may be underestimated.",
     only: "Only",
+    previous: "Previous period {label}: {value}",
+    same_point: " (up to the same point)",
+    no_usage_short: "no usage",
 };
 
 const ZH_TW: Texts = Texts {
@@ -66,6 +72,9 @@ const ZH_TW: Texts = Texts {
     no_usage: "這段期間沒有用量紀錄。",
     pricing_missing: "部分模型沒有價格資料，費用可能低估。",
     only: "只包含",
+    previous: "上一期 {label}：{value}",
+    same_point: "（同一時間點為止）",
+    no_usage_short: "沒有用量",
 };
 
 fn texts(lang: Language) -> &'static Texts {
@@ -147,6 +156,9 @@ pub fn render(
             data.totals.requests,
             t.requests
         ));
+        if let Some(prev) = &data.previous {
+            description.push(previous_line(t, data.totals.cost_usd, prev));
+        }
         if tok {
             let k = &data.totals.tokens;
             description.push(
@@ -199,6 +211,29 @@ pub fn render(
         card.field(t.top_projects, &lines);
     }
     card.fit()
+}
+
+/// 與上一期比較，例如 `Previous period 2026-10: $120.00 · **+12.5%** (+$15.00)`。
+fn previous_line(t: &Texts, current: f64, prev: &super::Previous) -> String {
+    let mut label = clean(&prev.label, NAME_LIMIT);
+    if prev.partial {
+        label.push_str(t.same_point);
+    }
+    let before = prev.totals.cost_usd;
+    let value = if prev.totals.requests == 0 || before <= 0.0 {
+        t.no_usage_short.to_string()
+    } else {
+        let diff = current - before;
+        let sign = if diff < 0.0 { "-" } else { "+" };
+        let pct = diff / before * 100.0;
+        format!(
+            "{} · **{sign}{:.1}%** ({sign}{})",
+            money(before),
+            pct.abs(),
+            money(diff.abs())
+        )
+    };
+    t.previous.replace("{label}", &label).replace("{value}", &value)
 }
 
 /// 篩選條件的說明，例如 `desktop, laptop · Claude Code`。名稱太多時只列前幾個。
@@ -323,6 +358,29 @@ mod tests {
             requests: 1,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn previous_line_formats() {
+        let prev = |cost: f64, partial: bool| crate::report::Previous {
+            label: "2026-10".into(),
+            totals: usage(cost),
+            partial,
+        };
+        assert_eq!(
+            previous_line(&EN, 135.0, &prev(120.0, false)),
+            "Previous period 2026-10: $120.00 · **+12.5%** (+$15.00)"
+        );
+        assert_eq!(
+            previous_line(&ZH_TW, 90.0, &prev(120.0, true)),
+            "上一期 2026-10（同一時間點為止）：$120.00 · **-25.0%** (-$30.00)"
+        );
+        let none = crate::report::Previous {
+            label: "2026-10".into(),
+            totals: UsageTotals::default(),
+            partial: false,
+        };
+        assert_eq!(previous_line(&EN, 5.0, &none), "Previous period 2026-10: no usage");
     }
 
     #[test]

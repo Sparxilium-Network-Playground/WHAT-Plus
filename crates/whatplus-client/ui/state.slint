@@ -45,6 +45,7 @@ export struct Content {
     by-machine: bool,
     top-projects: bool,
     tokens: bool,
+    compare: bool,
     // 各模型：0 = 費用最高的幾個、1 = 全部、2 = 費用至少某金額
     model-mode: int,
     model-top: int,
@@ -87,7 +88,7 @@ export global PushData {
     in-out property <int> send-language-index: 0;
     // 預覽語言（只在發送語言為「各頻道自己的語言」時使用）：0＝English、1＝繁體中文。
     in-out property <int> language-index: 0;
-    in-out property <Content> content: { totals: true, by-tool: true, by-model: true, by-machine: true, top-projects: false, tokens: true, model-mode: 0, model-top: 8, model-min-cost: "1" };
+    in-out property <Content> content: { totals: true, by-tool: true, by-model: true, by-machine: true, top-projects: false, tokens: true, compare: true, model-mode: 0, model-top: 8, model-min-cost: "1" };
     in-out property <[CheckItem]> destinations;
     // 報告篩選：工具（Claude Code、Codex、Antigravity）與機器；全部勾選或全部不勾代表不限。
     in-out property <[CheckItem]> filter-sources: [{ id: 0, label: "Claude Code", checked: true }, { id: 1, label: "Codex", checked: true }, { id: 2, label: "Antigravity", checked: true }];
@@ -118,7 +119,7 @@ export global ScheduleData {
     in-out property <int> hour: 9;
     in-out property <int> minute: 0;
     in-out property <bool> enabled: true;
-    in-out property <Content> content: { totals: true, by-tool: true, by-model: true, by-machine: true, top-projects: false, tokens: true, model-mode: 0, model-top: 8, model-min-cost: "1" };
+    in-out property <Content> content: { totals: true, by-tool: true, by-model: true, by-machine: true, top-projects: false, tokens: true, compare: true, model-mode: 0, model-top: 8, model-min-cost: "1" };
     in-out property <[CheckItem]> destinations;
     // 報告篩選：工具（Claude Code、Codex、Antigravity）與機器；全部勾選或全部不勾代表不限。
     in-out property <[CheckItem]> filter-sources: [{ id: 0, label: "Claude Code", checked: true }, { id: 1, label: "Codex", checked: true }, { id: 2, label: "Antigravity", checked: true }];

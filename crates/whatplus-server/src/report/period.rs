@@ -15,12 +15,20 @@ pub enum ReportKind {
     Manual,
 }
 
+/// 往前推一期的單位（與上一期比較用）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    Days(i64),
+    Month,
+}
+
 /// `[start, end)`。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Period {
     pub kind: ReportKind,
     pub start: Zoned,
     pub end: Zoned,
+    pub step: Step,
 }
 
 impl Period {
@@ -39,6 +47,31 @@ impl Period {
         }
         format!("{first} – {last}")
     }
+
+    /// 期間還沒結束（例如「今天」「本月」）。
+    pub fn is_partial(&self, now: &Zoned) -> bool {
+        self.end > *now
+    }
+
+    /// 上一期。期間還沒結束時，上一期也只取到同一個時間點（例如今天到現在 vs 昨天同一時間為止）。
+    pub fn previous(&self, now: &Zoned) -> Result<Period> {
+        let start = match self.step {
+            Step::Days(n) => self.start.checked_sub(n.days())?,
+            Step::Month => self.start.checked_sub(1.month())?,
+        };
+        let end = if self.is_partial(now) {
+            let elapsed = self.start.duration_until(now).max(jiff::SignedDuration::ZERO);
+            start.checked_add(elapsed)?.min(self.start.clone())
+        } else {
+            self.start.clone()
+        };
+        Ok(Period {
+            kind: self.kind,
+            start,
+            end,
+            step: self.step,
+        })
+    }
 }
 
 fn day_start(date: Date, tz: &TimeZone) -> Result<Zoned> {
@@ -53,21 +86,22 @@ pub fn manual_period(range: ManualRange, now: &Zoned) -> Result<Period> {
     let tz = now.time_zone();
     let today = now.date();
     let tomorrow = today.tomorrow()?;
-    let (start, end) = match range {
-        ManualRange::Today => (today, tomorrow),
-        ManualRange::Yesterday => (today.yesterday()?, today),
-        ManualRange::Last7Days => (today.checked_sub(6.days())?, tomorrow),
-        ManualRange::Last30Days => (today.checked_sub(29.days())?, tomorrow),
-        ManualRange::ThisMonth => (first_of_month(today), tomorrow),
+    let (start, end, step) = match range {
+        ManualRange::Today => (today, tomorrow, Step::Days(1)),
+        ManualRange::Yesterday => (today.yesterday()?, today, Step::Days(1)),
+        ManualRange::Last7Days => (today.checked_sub(6.days())?, tomorrow, Step::Days(7)),
+        ManualRange::Last30Days => (today.checked_sub(29.days())?, tomorrow, Step::Days(30)),
+        ManualRange::ThisMonth => (first_of_month(today), tomorrow, Step::Month),
         ManualRange::LastMonth => {
             let this = first_of_month(today);
-            (first_of_month(this.yesterday()?), this)
+            (first_of_month(this.yesterday()?), this, Step::Month)
         }
     };
     Ok(Period {
         kind: ReportKind::Manual,
         start: day_start(start, tz)?,
         end: day_start(end, tz)?,
+        step,
     })
 }
 
@@ -83,10 +117,16 @@ pub fn scheduled_period(kind: ScheduleKind, due: &Zoned) -> Result<Period> {
             (ReportKind::Monthly, first_of_month(this.yesterday()?), this)
         }
     };
+    let step = match report_kind {
+        ReportKind::Weekly => Step::Days(7),
+        ReportKind::Monthly => Step::Month,
+        _ => Step::Days(1),
+    };
     Ok(Period {
         kind: report_kind,
         start: day_start(start, tz)?,
         end: day_start(end, tz)?,
+        step,
     })
 }
 
@@ -179,6 +219,28 @@ mod tests {
         assert_eq!(due.date().to_string(), "2026-10-01");
         let p = scheduled_period(kind, &due).unwrap();
         assert_eq!(p.label(), "2026-09");
+    }
+
+    #[test]
+    fn previous_periods() {
+        let now = z("2026-11-13T10:00:00+08:00[Asia/Taipei]");
+        let prev = |r| {
+            manual_period(r, &now)
+                .unwrap()
+                .previous(&now)
+                .unwrap()
+        };
+        let p = prev(ManualRange::LastMonth);
+        assert_eq!(p.label(), "2026-09");
+        let p = prev(ManualRange::Last7Days);
+        assert_eq!(p.start.date().to_string(), "2026-10-31");
+        assert_eq!(p.end.to_string(), "2026-11-06T10:00:00+08:00[Asia/Taipei]");
+        // 本月到現在 vs 上個月同一天同一時間為止。
+        let p = prev(ManualRange::ThisMonth);
+        assert_eq!(p.start.date().to_string(), "2026-10-01");
+        assert_eq!(p.end.to_string(), "2026-10-13T10:00:00+08:00[Asia/Taipei]");
+        let p = prev(ManualRange::Yesterday);
+        assert_eq!(p.label(), "2026-11-11");
     }
 
     #[test]

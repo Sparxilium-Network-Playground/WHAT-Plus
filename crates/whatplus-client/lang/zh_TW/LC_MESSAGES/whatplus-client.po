@@ -545,3 +545,6 @@ msgstr "全部勾選（或全部不勾）代表全部包含，之後新增的機
 
 msgid "No machines yet."
 msgstr "還沒有來源機器。"
+
+msgid "Compare with the previous period"
+msgstr "與上一期比較"

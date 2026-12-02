@@ -6,26 +6,52 @@ pub mod format;
 pub mod period;
 
 use anyhow::Result;
+use what_core::UsageTotals;
 use whatplus_proto::{Language, ReportContent};
 
-use crate::db::Store;
+use crate::app::App;
+use crate::db::{Store, StoredRecord};
 use card::Card;
 use period::Period;
 
+/// 上一期的總計（與上一期比較用）。
+#[derive(Debug, Clone)]
+pub struct Previous {
+    pub label: String,
+    pub totals: UsageTotals,
+    /// 本期還沒結束，上一期只算到同一個時間點。
+    pub partial: bool,
+}
+
 /// 產生一份報告卡片。
-pub fn build(
-    store: &Store,
-    period: &Period,
-    timezone: &str,
-    content: &ReportContent,
-    lang: Language,
-) -> Result<Card> {
+pub fn build(app: &App, period: &Period, content: &ReportContent, lang: Language) -> Result<Card> {
+    let records = load(&app.store, period, content)?;
+    let mut data = aggregate::aggregate(&records);
+    if content.totals && content.compare {
+        let now = app.now();
+        let prev = period.previous(&now)?;
+        let records = load(&app.store, &prev, content)?;
+        data.previous = Some(Previous {
+            label: prev.label(),
+            totals: UsageTotals::from_records(records.iter().map(|r| &r.record)),
+            partial: period.is_partial(&now),
+        });
+    }
+    Ok(format::render(
+        &data,
+        period,
+        &app.settings.timezone_name,
+        content,
+        lang,
+    ))
+}
+
+/// 讀取期間內的紀錄，套用機器與工具篩選。
+fn load(store: &Store, period: &Period, content: &ReportContent) -> Result<Vec<StoredRecord>> {
     let filter = &content.filter;
-    let records: Vec<_> = store
+    Ok(store
         .records_between(period.start.timestamp(), period.end.timestamp())?
         .into_iter()
         .filter(|r| filter.has_machine(&r.agent_name) && filter.has_source(r.record.source))
-        .collect();
-    let data = aggregate::aggregate(&records);
-    Ok(format::render(&data, period, timezone, content, lang))
+        .collect())
 }

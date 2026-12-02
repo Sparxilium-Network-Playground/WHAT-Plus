@@ -139,6 +139,15 @@ export component ContentOptions inherits VerticalLayout {
         checked: root.content.totals;
         toggled => { root.content.totals = self.checked; }
     }
+    HorizontalLayout {
+        padding-left: 28px;
+        CheckBox {
+            text: @tr("Compare with the previous period");
+            enabled: root.content.totals;
+            checked: root.content.compare;
+            toggled => { root.content.compare = self.checked; }
+        }
+    }
     CheckBox {
         text: @tr("By tool");
         checked: root.content.by-tool;

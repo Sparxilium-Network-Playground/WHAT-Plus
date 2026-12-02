@@ -110,13 +110,7 @@ pub fn delete_schedule(app: &App, id: i64) -> ApiResult {
 pub fn preview(app: &App, range: ManualRange, content: ReportContent, lang: Language) -> ApiResult {
     content.validate().map_err(ApiError::User)?;
     let period = manual_period(range, &app.now())?;
-    let card = report::build(
-        &app.store,
-        &period,
-        &app.settings.timezone_name,
-        &content,
-        lang,
-    )?;
+    let card = report::build(app, &period, &content, lang)?;
     Ok(Response::Preview {
         text: card.to_text(),
     })

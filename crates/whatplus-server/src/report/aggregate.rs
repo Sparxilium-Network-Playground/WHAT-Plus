@@ -19,6 +19,8 @@ pub struct ReportData {
     /// (機器, 專案, 用量)
     pub top_projects: Vec<(String, String, UsageTotals)>,
     pub pricing_missing: bool,
+    /// 上一期（報告設定要比較時才有）。
+    pub previous: Option<super::Previous>,
 }
 
 fn sorted_by_cost<K>(map: HashMap<K, UsageTotals>) -> Vec<(K, UsageTotals)> {
