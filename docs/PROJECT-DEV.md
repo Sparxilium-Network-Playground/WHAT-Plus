@@ -36,6 +36,7 @@ whatplus-client ──Status/Schedules/...─────┘  ▲
 | Crate | 職責 |
 |---|---|
 | `what-core`、`what-sources`、`what-pricing` | 從 WHAT 複製：資料模型（含 `PricingInput`）、ccusage 轉接（只產生未計價的紀錄）、價格表與計價（`PricingTable::price`）、列出與搜尋模型單價（`catalog.rs`，`PricingTable::search`） |
+| `what-query` | 用量分析（總覽、期間報表、專案、Session、計費區塊），移植自 WHAT 的 `what-service::query`；結果型別可序列化，伺服器計算、客戶端顯示 |
 | `whatplus-proto` | `Request` / `Response`、資料型別、封包（4 bytes 長度＋JSON，上限 16 MB） |
 | `whatplus-ssh` | 金鑰掃描／解析／產生（只支援 Ed25519）、指紋、IP 白名單、用戶端連線（TOFU） |
 | `whatplus-term` | 伺服器與來源端 TUI 共用的純文字繪製（GitStatus 風格） |
@@ -74,10 +75,11 @@ whatplus-client ──Status/Schedules/...─────┘  ▲
 
 ```
 ui/
-  app.slint            主視窗：側邊導覽＋頁面
-  state.slint          前後端介面：每頁一個 global
+  app.slint            主視窗：自訂標題列＋側邊導覽（依面板）＋頁面；視窗沒有系統外框（no-frame），邊緣有調整大小的細條
+  state.slint          前後端介面：每頁一個 global；Nav 有目前的面板（分析／管理）與側邊欄開關
+  analysis_state.slint 分析面板的 global（篩選、總覽、報表、專案／Session、計費區塊）
   theme.slint          色彩與尺寸（同 WHAT）
-  widgets/             common（PageFrame、FormRow、CheckList、ContentOptions、ListRow）、sidebar
+  widgets/             common（PageFrame、FormRow、CheckList、ContentOptions、ListRow）、sidebar、title_bar（WindowCtl）、analysis（統計卡、頁首篩選、目前區塊卡片）、bar_chart
   pages/               每頁一個檔案
 lang/zh_TW/LC_MESSAGES/whatplus-client.po
 src/
@@ -87,10 +89,13 @@ src/
   settings.rs          client.json（%APPDATA%\WHATPlus\config；WHATPLUS_CLIENT_CONFIG 可覆寫，測試用）
   convert.rs           協定型別 ↔ Slint 結構
   i18n.rs              Rust 端文字的中英文
+  window.rs            標題列的視窗操作（winit：drag_window、drag_resize_window、最大化／最小化）
+  analysis/            分析面板：送 Analyze 請求、把結果畫到各頁（移植自 WHAT 的 views）、表格排序與匯出 CSV
   pages/               每頁一個 controller
 ```
 
 - `.slint` 字串用 `@tr("English")`，翻譯放 `.po`（不使用 msgctxt）。新增或修改 `@tr` 後要同步更新 `.po`。
+- 有表格（`StandardTableView`）的頁面會算出有限的最大寬度，Slint 會把視窗縮到最小寬度；`app.slint` 在這些頁面設 `max-width` 解除限制。新增有表格的頁面時也要加。
 - **不要把多個頁面寫進同一個檔案**：新增頁面時，各加一個 `ui/pages/*.slint` 與 `src/pages/*.rs`。
 
 ## 協定
@@ -99,6 +104,7 @@ src/
 - 版本 2：`UsageRecord.pricing`（`PricingInput`，可省略）、`UploadState.latest_priced`、`GetPricing`／`SavePricingSettings`／`UpdatePricing`。版本 1 的來源端不送 `pricing`，伺服器保留它算好的費用。
 - `SearchPrices { query }` → `PriceList { models, total }`（2026-11-29 加入，沒有升版）：伺服器用 `what_pricing::PricingTable::search` 搜尋，最多 `PRICE_SEARCH_LIMIT`（100）筆，關鍵字最長 `PRICE_QUERY_MAX_CHARS`（100）字元。ccusage 的 `PricingMap` 沒有列舉模型的方法，模型名稱從它的 Debug 輸出取得（`what-pricing/src/catalog.rs`，有測試保護）。
 - `GetDiagnostics` → `Diagnostics { text }`（2026-11-29 加入，沒有升版）：伺服器組出純文字除錯資料（`api/admin_diagnostics.rs`）：狀態、價格表、機器、各機器／來源／模型的紀錄統計（`db/diagnostics.rs`），以及最近的 log。daemon 的 log 除了 stdout，另一份不含色碼的留在記憶體（`logbuf.rs`，最多 2000 行）。不放任何祕密：不讀 `daemon.restart_request`、Discord token 或公鑰內容。客戶端的「匯出除錯記錄」（`pages/debug_export.rs`）把這份資料和客戶端自己的記錄（`debug_log.rs`，每個請求只記種類與結果，不記內容）存成一個文字檔。
+- `Analyze { query, filter }` → `Analysis { result, timezone, machines }`（2026-12-03 加入，沒有升版）：分析面板的資料。`query` 是 `what_query::AnalysisQuery`（總覽、期間報表、專案、Session、計費區塊），`filter` 是來源與機器（空的代表全部）。伺服器只讀需要的期間（`what_query::needed_since`），依機器篩選後用 `what_query::run` 計算，時區用伺服器設定、一週從週一開始。Session 最多回傳最近的 5000 個，計費區塊只看最近 180 天。客戶端不保存紀錄，每次換頁或改篩選都重新查詢，較舊的回應直接丟棄。
 - 伺服器收到看不懂的請求（完整讀完但 JSON 解析失敗，例如較新的客戶端送來新的請求）時回 `Error`，不中斷連線。2026-11-29 之前的伺服器會直接斷線，所以仍要先升級伺服器。
 - `PricingInput` 欄位對應 ccusage 計價函式的輸入：Claude 的原始模型名稱、快取寫入 5 分鐘／1 小時拆分（ccusage 欄位不公開，從 Debug 輸出讀取，有測試保護）、`speed`、日誌的 `costUSD`；Codex 的含快取輸入總數、service tier 與來源端電腦的預設 tier；Antigravity 的 token（output 含思考 token）。Antigravity 計價先在所有候選名稱（裸名稱、`google/`、`gemini/`、`vertex_ai/`、`openrouter/google/` 前綴）找完全相符的價格，都沒有才模糊比對；ccusage 原本直接模糊比對裸名稱，新的 Gemini 模型會對到其他平台的同名條目（例如 `databricks/…`）。
 - 角色檢查在 `api::allowed`；admin 公鑰只能在伺服器 TUI 管理（`admin_keys::require_agent`）。
