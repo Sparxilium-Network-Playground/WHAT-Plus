@@ -13,8 +13,9 @@ pub fn range_options() -> Vec<(&'static str, &'static str, RangePreset)> {
     vec![
         ("Last 7 days", "最近 7 天", RangePreset::LastDays(7)),
         ("Last 30 days", "最近 30 天", RangePreset::LastDays(30)),
-        ("Last 90 days", "最近 90 天", RangePreset::LastDays(90)),
         ("This month", "本月", RangePreset::ThisMonth),
+        ("Last month", "上個月", RangePreset::LastMonth),
+        ("Last 90 days", "最近 90 天", RangePreset::LastDays(90)),
         ("All time", "全部", RangePreset::All),
     ]
 }

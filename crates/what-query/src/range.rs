@@ -44,6 +44,8 @@ impl QueryContext {
 pub enum RangePreset {
     LastDays(u32),
     ThisMonth,
+    /// 上個月（整個月）。
+    LastMonth,
     LastMonths(u32),
     All,
 }
@@ -59,6 +61,12 @@ impl RangePreset {
                 (since, Some(today))
             }
             RangePreset::ThisMonth => (Some(today.first_of_month()), Some(today)),
+            RangePreset::LastMonth => {
+                let first = today.first_of_month();
+                let since = first.checked_sub(jiff::Span::new().months(1)).ok();
+                let until = first.yesterday().ok();
+                (since, until)
+            }
             RangePreset::LastMonths(months) => {
                 let since = today
                     .first_of_month()
@@ -88,5 +96,13 @@ mod tests {
             (Some(date(2026, 9, 1)), Some(today))
         );
         assert_eq!(RangePreset::All.bounds(today), (None, Some(today)));
+        assert_eq!(
+            RangePreset::LastMonth.bounds(today),
+            (Some(date(2026, 10, 1)), Some(date(2026, 10, 31)))
+        );
+        assert_eq!(
+            RangePreset::LastMonth.bounds(date(2026, 1, 5)),
+            (Some(date(2025, 12, 1)), Some(date(2025, 12, 31)))
+        );
     }
 }

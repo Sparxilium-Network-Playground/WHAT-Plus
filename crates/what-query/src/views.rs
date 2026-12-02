@@ -128,7 +128,8 @@ pub fn period_report(
     let from = since
         .or_else(|| summaries.first().map(|s| s.start))
         .unwrap_or(today);
-    let series = report::continuous_series(&summaries, granularity, ctx.week_start, from, today);
+    let to = until.unwrap_or(today);
+    let series = report::continuous_series(&summaries, granularity, ctx.week_start, from, to);
     let mut rows = summaries;
     rows.reverse();
     PeriodReport {
