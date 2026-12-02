@@ -1,8 +1,13 @@
-// 主視窗：左側導覽、右側頁面。頁面內容全部由 state.slint 的 global 提供。
+// 主視窗：自訂標題列、左側導覽（依面板）、右側頁面。頁面內容全部由 state.slint／analysis_state.slint 的 global 提供。
 import { Palette } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Nav, Page, StatusBar } from "state.slint";
 import { Sidebar } from "widgets/sidebar.slint";
+import { TitleBar, WindowCtl } from "widgets/title_bar.slint";
+import { OverviewPage } from "pages/overview.slint";
+import { ReportsPage } from "pages/reports.slint";
+import { ProjectsPage, SessionsPage } from "pages/groups.slint";
+import { BlocksPage } from "pages/blocks.slint";
 import { ConnectionPage } from "pages/connection.slint";
 import { StatusPage } from "pages/status.slint";
 import { PushPage } from "pages/push.slint";
@@ -12,19 +17,32 @@ import { PricingPage } from "pages/pricing.slint";
 import { MachinesPage } from "pages/machines.slint";
 import { PreferencesPage } from "pages/preferences.slint";
 
-export { Theme }
+export { Theme, WindowCtl }
 export { Page, Nav, StatusBar, CheckItem, Content, KeyValueRow, ConnData, StatusData, PushData, ScheduleRow, ScheduleData, DestinationRow, DestData, PricingData, PriceRow, PriceListData, MachineRow, MachineData, Prefs } from "state.slint";
+export { StatCard, ChartBar, ModelShare, ActiveBlock, Analysis, OverviewData, ReportData, GroupData, BlocksData } from "analysis_state.slint";
+
+// 沒有系統外框時，用視窗邊緣的細條調整大小。
+component ResizeEdge inherits TouchArea {
+    in property <int> direction;
+    pointer-event(e) => {
+        if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+            WindowCtl.resize(root.direction);
+        }
+    }
+}
 
 export component AppWindow inherits Window {
     // 0 = 深色、1 = 淺色、2 = 跟隨系統
     in property <int> theme-mode: 0;
     property <bool> system-dark: true;
+    property <length> edge: 5px;
     title: "WHAT Plus";
     icon: @image-url("../assets/icon.png");
+    no-frame: true;
     min-width: 900px;
     min-height: 600px;
-    preferred-width: 1080px;
-    preferred-height: 760px;
+    preferred-width: 1180px;
+    preferred-height: 780px;
     background: Theme.window-bg;
     default-font-size: Theme.font-normal;
 
@@ -41,37 +59,89 @@ export component AppWindow inherits Window {
         Palette.color-scheme = Theme.dark ? ColorScheme.dark : ColorScheme.light;
     }
 
-    HorizontalLayout {
-        Sidebar {
-            width: 200px;
-        }
+    VerticalLayout {
+        TitleBar { }
         Rectangle {
-            width: 1px;
+            height: 1px;
             background: Theme.divider;
         }
-        VerticalLayout {
-            horizontal-stretch: 1;
-            if StatusBar.message != "": Rectangle {
-                height: msg.preferred-height + 12px;
-                background: StatusBar.message-is-error ? Theme.danger.with-alpha(0.18) : Theme.accent.with-alpha(0.15);
-                msg := Text {
-                    x: Theme.page-padding;
-                    width: parent.width - 2 * Theme.page-padding;
-                    text: StatusBar.message;
-                    color: Theme.text;
-                    font-size: Theme.font-small;
-                    wrap: word-wrap;
-                    vertical-alignment: center;
-                }
+        HorizontalLayout {
+            vertical-stretch: 1;
+            if Nav.sidebar-visible: Sidebar {
+                width: 200px;
             }
-            if Nav.page == Page.connection: ConnectionPage { }
-            if Nav.page == Page.status: StatusPage { }
-            if Nav.page == Page.push: PushPage { }
-            if Nav.page == Page.schedules: SchedulesPage { }
-            if Nav.page == Page.destinations: DestinationsPage { }
-            if Nav.page == Page.pricing: PricingPage { }
-            if Nav.page == Page.machines: MachinesPage { }
-            if Nav.page == Page.preferences: PreferencesPage { }
+            if Nav.sidebar-visible: Rectangle {
+                width: 1px;
+                background: Theme.divider;
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                if StatusBar.message != "": Rectangle {
+                    height: msg.preferred-height + 12px;
+                    background: StatusBar.message-is-error ? Theme.danger.with-alpha(0.18) : Theme.accent.with-alpha(0.15);
+                    msg := Text {
+                        x: Theme.page-padding;
+                        width: parent.width - 2 * Theme.page-padding;
+                        text: StatusBar.message;
+                        color: Theme.text;
+                        font-size: Theme.font-small;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                    }
+                }
+                // 有表格的頁面會算出有限的最大寬度，視窗會被縮到最小寬度；這裡解除限制。
+                if Nav.page == Page.overview: OverviewPage { }
+                if Nav.page == Page.reports: ReportsPage { max-width: 100000px; }
+                if Nav.page == Page.projects: ProjectsPage { max-width: 100000px; }
+                if Nav.page == Page.sessions: SessionsPage { max-width: 100000px; }
+                if Nav.page == Page.blocks: BlocksPage { max-width: 100000px; }
+                if Nav.page == Page.connection: ConnectionPage { }
+                if Nav.page == Page.status: StatusPage { }
+                if Nav.page == Page.push: PushPage { }
+                if Nav.page == Page.schedules: SchedulesPage { }
+                if Nav.page == Page.destinations: DestinationsPage { }
+                if Nav.page == Page.pricing: PricingPage { }
+                if Nav.page == Page.machines: MachinesPage { }
+                if Nav.page == Page.preferences: PreferencesPage { }
+            }
         }
+    }
+
+    // 視窗外框（放大時不需要）。
+    if !WindowCtl.maximized: Rectangle {
+        border-width: 1px;
+        border-color: Theme.divider;
+    }
+    if !WindowCtl.maximized: ResizeEdge {
+        x: root.edge; y: 0; width: root.width - 2 * root.edge; height: root.edge;
+        direction: 0; mouse-cursor: ns-resize;
+    }
+    if !WindowCtl.maximized: ResizeEdge {
+        x: root.edge; y: root.height - root.edge; width: root.width - 2 * root.edge; height: root.edge;
+        direction: 1; mouse-cursor: ns-resize;
+    }
+    if !WindowCtl.maximized: ResizeEdge {
+        x: 0; y: root.edge; width: root.edge; height: root.height - 2 * root.edge;
+        direction: 2; mouse-cursor: ew-resize;
+    }
+    if !WindowCtl.maximized: ResizeEdge {
+        x: root.width - root.edge; y: root.edge; width: root.edge; height: root.height - 2 * root.edge;
+        direction: 3; mouse-cursor: ew-resize;
+    }
+    if !WindowCtl.maximized: ResizeEdge {
+        x: 0; y: 0; width: root.edge; height: root.edge;
+        direction: 4; mouse-cursor: nwse-resize;
+    }
+    if !WindowCtl.maximized: ResizeEdge {
+        x: root.width - root.edge; y: 0; width: root.edge; height: root.edge;
+        direction: 5; mouse-cursor: nesw-resize;
+    }
+    if !WindowCtl.maximized: ResizeEdge {
+        x: 0; y: root.height - root.edge; width: root.edge; height: root.edge;
+        direction: 6; mouse-cursor: nesw-resize;
+    }
+    if !WindowCtl.maximized: ResizeEdge {
+        x: root.width - root.edge; y: root.height - root.edge; width: root.edge; height: root.edge;
+        direction: 7; mouse-cursor: nwse-resize;
     }
 }

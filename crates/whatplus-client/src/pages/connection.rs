@@ -113,7 +113,9 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
             ctx.backend.spawn(ctx.backend.disconnect(), move |_| {
                 if let Some(ui) = ctx2.ui.upgrade() {
                     ui.global::<StatusBar>().set_connected(false);
-                    ui.global::<Nav>().set_page(Page::Connection);
+                    let nav = ui.global::<Nav>();
+                    nav.set_panel(1);
+                    nav.set_page(Page::Connection);
                 }
                 ctx2.info(ctx2.t("Disconnected.", "已中斷連線。"));
             });
@@ -240,7 +242,11 @@ fn start(ctx: &Ctx, pending: &Pending, opts: ConnectOptions) {
                 bar.set_connected_as(format!("{} @ {host}", info.name).into());
                 ui.global::<ConnData>().set_passphrase("".into());
                 ctx2.info(format!("{} {} (server {})", ctx2.t("Connected as", "已連線，身分："), info.name, info.server_version));
-                ui.global::<Nav>().set_page(Page::Status);
+                // 連線後開啟分析面板的總覽；管理面板回到伺服器狀態。
+                let nav = ui.global::<Nav>();
+                nav.set_last_manage(Page::Status);
+                nav.set_panel(0);
+                nav.set_page(Page::Overview);
                 super::refresh_all(&ctx2);
             }
             Err(ConnectError::UnknownHost { fingerprint }) => {

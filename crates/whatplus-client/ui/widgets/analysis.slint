@@ -1,0 +1,302 @@
+// 分析面板共用元件（樣式同 WHAT）：頁首（標題＋篩選）、統計卡、圖例、進度條、分段按鈕、目前計費區塊卡片。
+import { Theme } from "../theme.slint";
+import { Button, CheckBox, ComboBox } from "std-widgets.slint";
+import { Analysis, StatCard, ActiveBlock } from "../analysis_state.slint";
+import { Panel } from "common.slint";
+
+export component StatTile inherits Panel {
+    in property <StatCard> card;
+    min-width: 140px;
+    horizontal-stretch: 1;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 4px;
+        Text {
+            text: root.card.title;
+            color: Theme.text-muted;
+            font-size: Theme.font-small;
+        }
+        Text {
+            text: root.card.value;
+            color: Theme.text;
+            font-size: Theme.font-stat;
+            font-weight: 700;
+        }
+        Text {
+            text: root.card.detail;
+            color: Theme.text-faint;
+            font-size: Theme.font-small;
+            overflow: elide;
+        }
+    }
+}
+
+export component StatRow inherits HorizontalLayout {
+    in property <[StatCard]> cards;
+    spacing: Theme.gap;
+    for card in root.cards: StatTile {
+        card: card;
+    }
+}
+
+export component LegendDot inherits HorizontalLayout {
+    in property <color> color;
+    in property <string> text;
+    spacing: 6px;
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+            background: root.color;
+        }
+    }
+    Text {
+        text: root.text;
+        color: Theme.text-muted;
+        font-size: Theme.font-small;
+        vertical-alignment: center;
+    }
+}
+
+// 水平進度條：used 為實際、projected 為預估（半透明）。
+export component UsageBar inherits Rectangle {
+    in property <float> used;
+    in property <float> projected;
+    in property <color> bar-color: Theme.accent;
+    height: 10px;
+    border-radius: 5px;
+    background: Theme.chart-grid;
+    clip: true;
+    Rectangle {
+        x: 0;
+        width: parent.width * min(1.0, max(0.0, root.projected));
+        background: root.bar-color.with-alpha(0.35);
+        border-radius: 5px;
+    }
+    Rectangle {
+        x: 0;
+        width: parent.width * min(1.0, max(0.0, root.used));
+        background: root.used > 1.0 ? Theme.danger : root.bar-color;
+        border-radius: 5px;
+    }
+}
+
+export component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> current-index;
+    callback selected(int);
+    height: 30px;
+    border-radius: 5px;
+    border-width: 1px;
+    border-color: Theme.panel-border;
+    background: Theme.panel-bg;
+    HorizontalLayout {
+        padding: 2px;
+        spacing: 2px;
+        for option[i] in root.options: Rectangle {
+            min-width: label.preferred-width + 24px;
+            border-radius: 4px;
+            background: i == root.current-index ? Theme.nav-selected : (ta.has-hover ? Theme.nav-hover : transparent);
+            accessible-role: button;
+            accessible-label: option;
+            accessible-checked: i == root.current-index;
+            ta := TouchArea {
+                clicked => {
+                    root.current-index = i;
+                    root.selected(i);
+                }
+            }
+            label := Text {
+                text: option;
+                color: Theme.text;
+                font-size: Theme.font-small;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+component SourceToggle inherits HorizontalLayout {
+    in property <color> color;
+    in property <string> text;
+    in-out property <bool> checked;
+    spacing: 4px;
+    horizontal-stretch: 0;
+    CheckBox {
+        horizontal-stretch: 0;
+        width: 22px;
+        text: "";
+        checked <=> root.checked;
+        toggled => { Analysis.load(); }
+    }
+    LegendDot {
+        color: root.color;
+        text: root.text;
+    }
+}
+
+// 頁首：標題、機器與來源篩選、重新整理。
+export component AnalysisHeader inherits HorizontalLayout {
+    in property <string> title;
+    in property <bool> show-sources: true;
+    spacing: 14px;
+    Text {
+        text: root.title;
+        color: Theme.text;
+        font-size: Theme.font-title;
+        font-weight: 700;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+        min-width: self.preferred-width;
+    }
+    ComboBox {
+        width: 160px;
+        model: Analysis.machine-options;
+        current-index <=> Analysis.machine-index;
+        selected => { Analysis.load(); }
+    }
+    if root.show-sources: SourceToggle {
+        color: Theme.series-claude;
+        text: "Claude Code";
+        checked <=> Analysis.claude;
+    }
+    if root.show-sources: SourceToggle {
+        color: Theme.series-codex;
+        text: "Codex";
+        checked <=> Analysis.codex;
+    }
+    if root.show-sources: SourceToggle {
+        color: Theme.series-antigravity;
+        text: "Antigravity";
+        checked <=> Analysis.antigravity;
+    }
+    Button {
+        text: @tr("Refresh");
+        enabled: !Analysis.loading;
+        clicked => { Analysis.load(); }
+    }
+}
+
+// 頁尾：伺服器時區與更新時間。
+export component AnalysisNote inherits Text {
+    text: Analysis.loading ? @tr("Loading…") : Analysis.note;
+    color: Theme.text-faint;
+    font-size: Theme.font-small;
+    overflow: elide;
+}
+
+export component ExportButton inherits Button {
+    text: @tr("Export CSV");
+}
+
+component KeyValue inherits VerticalLayout {
+    in property <string> key;
+    in property <string> value;
+    spacing: 2px;
+    Text {
+        text: root.key;
+        color: Theme.text-faint;
+        font-size: Theme.font-small;
+    }
+    Text {
+        text: root.value;
+        color: Theme.text;
+        font-size: Theme.font-normal;
+        font-weight: 600;
+        overflow: elide;
+    }
+}
+
+// 進行中的 5 小時計費區塊。
+export component ActiveBlockCard inherits Panel {
+    in property <ActiveBlock> block;
+    in property <string> title: @tr("Current billing block");
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+        HorizontalLayout {
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-weight: 600;
+                font-size: Theme.font-normal;
+            }
+            Text {
+                horizontal-stretch: 1;
+                horizontal-alignment: right;
+                text: root.block.present ? root.block.source : "";
+                color: Theme.text-faint;
+                font-size: Theme.font-small;
+            }
+        }
+        if !root.block.present: Text {
+            text: @tr("No active block. A new 5-hour block starts with the next request.");
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
+        if root.block.present: VerticalLayout {
+            spacing: 10px;
+            HorizontalLayout {
+                spacing: 16px;
+                KeyValue {
+                    key: @tr("Started");
+                    value: root.block.started;
+                }
+                KeyValue {
+                    key: @tr("Resets at");
+                    value: root.block.ends;
+                }
+                KeyValue {
+                    key: @tr("Time left");
+                    value: root.block.remaining;
+                }
+            }
+            HorizontalLayout {
+                spacing: 16px;
+                KeyValue {
+                    key: @tr("Cost so far");
+                    value: root.block.cost;
+                }
+                KeyValue {
+                    key: @tr("Tokens");
+                    value: root.block.tokens;
+                }
+                KeyValue {
+                    key: @tr("Burn rate");
+                    value: root.block.burn;
+                }
+            }
+            VerticalLayout {
+                spacing: 4px;
+                UsageBar {
+                    used: root.block.used-ratio;
+                    projected: root.block.projected-ratio;
+                    bar-color: Theme.series-claude;
+                }
+                HorizontalLayout {
+                    Text {
+                        text: @tr("Projected: {} · {}", root.block.projected-cost, root.block.projected-tokens);
+                        color: Theme.text-muted;
+                        font-size: Theme.font-small;
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        horizontal-alignment: right;
+                        text: root.block.limit;
+                        color: Theme.text-faint;
+                        font-size: Theme.font-small;
+                    }
+                }
+            }
+            Text {
+                text: root.block.models;
+                color: Theme.text-faint;
+                font-size: Theme.font-small;
+                overflow: elide;
+            }
+        }
+    }
+}

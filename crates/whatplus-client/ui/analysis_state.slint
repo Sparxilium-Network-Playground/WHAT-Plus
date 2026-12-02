@@ -1,0 +1,107 @@
+// 分析面板（總覽、用量報表、專案、Session、計費區塊）的前後端介面。資料由伺服器計算，Rust 只寫入已格式化好的字串。
+
+export struct StatCard {
+    title: string,
+    value: string,
+    detail: string,
+}
+
+// 圖表長條：a = Claude Code、b = Codex、c = Antigravity，皆為佔 Y 軸上限的比例（0..1）。
+export struct ChartBar {
+    label: string,
+    a: float,
+    b: float,
+    c: float,
+    tip: string,
+}
+
+export struct ModelShare {
+    name: string,
+    source: string,
+    cost: string,
+    tokens: string,
+    share: float,
+    // 0 = Claude Code、1 = Codex、2 = Antigravity（決定顏色）
+    source-index: int,
+}
+
+export struct ActiveBlock {
+    present: bool,
+    source: string,
+    started: string,
+    ends: string,
+    remaining: string,
+    cost: string,
+    tokens: string,
+    burn: string,
+    projected-cost: string,
+    projected-tokens: string,
+    // 已用與預估佔上限的比例；上限未知時為 0。
+    used-ratio: float,
+    projected-ratio: float,
+    limit: string,
+    models: string,
+}
+
+// 分析頁共用：來源與機器篩選、載入狀態。
+export global Analysis {
+    in-out property <bool> claude: true;
+    in-out property <bool> codex: true;
+    in-out property <bool> antigravity: true;
+    // 0 = 全部機器，其餘對應 machine-options[i]。
+    in-out property <int> machine-index: 0;
+    in property <[string]> machine-options: [];
+    in property <bool> loading;
+    // 頁尾說明：伺服器時區、更新時間。
+    in property <string> note;
+    // 開啟頁面或變更篩選時重新查詢目前的頁面。
+    callback load();
+}
+
+export global OverviewData {
+    in property <[StatCard]> cards;
+    in property <[ChartBar]> chart;
+    in property <[string]> y-labels;
+    in property <[ModelShare]> models;
+    in property <ActiveBlock> active-block;
+    in property <string> range-title;
+}
+
+export global ReportData {
+    // 0 = 日、1 = 週、2 = 月
+    in-out property <int> granularity: 0;
+    in-out property <int> range-index: 1;
+    in property <[string]> range-options;
+    // 0 = 費用、1 = Token
+    in-out property <int> metric: 0;
+    in property <[StatCard]> cards;
+    in property <[ChartBar]> chart;
+    in property <[string]> y-labels;
+    in property <[[StandardListViewItem]]> rows;
+    callback granularity-changed();
+    callback sort(int /* column */, bool /* ascending */);
+    callback export();
+}
+
+export global GroupData {
+    in-out property <int> range-index: 1;
+    in property <[string]> range-options;
+    in property <[[StandardListViewItem]]> project-rows;
+    in property <[[StandardListViewItem]]> session-rows;
+    in property <string> project-summary;
+    in property <string> session-summary;
+    callback sort-projects(int, bool);
+    callback sort-sessions(int, bool);
+    callback export-projects();
+    callback export-sessions();
+}
+
+export global BlocksData {
+    // 0 = Claude Code、1 = Codex、2 = Antigravity
+    in-out property <int> source-index: 0;
+    in property <ActiveBlock> active;
+    in property <[ChartBar]> chart;
+    in property <[string]> y-labels;
+    in property <[[StandardListViewItem]]> rows;
+    callback export();
+}

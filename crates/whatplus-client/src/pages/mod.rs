@@ -34,6 +34,7 @@ pub fn refresh_all(ctx: &Ctx) {
     pricing::refresh(ctx);
     price_list::search(ctx);
     machines::refresh(ctx);
+    crate::analysis::load(ctx);
 }
 
 /// 刪除前的確認對話框。

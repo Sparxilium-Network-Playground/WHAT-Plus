@@ -33,6 +33,7 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
             s.theme = theme;
         });
         i18n::apply(language);
+        crate::analysis::language_changed(&ctx);
         ui.set_theme_mode(theme);
         if ui.global::<crate::StatusBar>().get_connected() {
             // 重新產生 Rust 端的文字（例如排程摘要）。

@@ -1,0 +1,76 @@
+// 分析 › 計費區塊：目前區塊、最近 30 個區塊的費用、區塊列表。
+import { StandardTableView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Analysis, BlocksData } from "../analysis_state.slint";
+import { Panel } from "../widgets/common.slint";
+import { BarChart } from "../widgets/bar_chart.slint";
+import { AnalysisHeader, AnalysisNote, ActiveBlockCard, ExportButton, Segmented } from "../widgets/analysis.slint";
+
+export component BlocksPage inherits VerticalLayout {
+    init => { Analysis.load(); }
+    padding: Theme.page-padding;
+    spacing: Theme.gap + 4px;
+    AnalysisHeader {
+        title: @tr("Billing blocks");
+        show-sources: false;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        Segmented {
+            options: ["Claude Code", "Codex", "Antigravity"];
+            current-index <=> BlocksData.source-index;
+            selected => { Analysis.load(); }
+        }
+        Text {
+            text: @tr("Usage is grouped into 5-hour windows that start at the first request, rounded down to the hour.");
+            color: Theme.text-faint;
+            font-size: Theme.font-small;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+        }
+        ExportButton {
+            clicked => { BlocksData.export(); }
+        }
+    }
+    HorizontalLayout {
+        spacing: Theme.gap + 4px;
+        height: 250px;
+        ActiveBlockCard {
+            width: 380px;
+            block: BlocksData.active;
+        }
+        Panel {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 8px;
+                Text {
+                    text: @tr("Cost per block (most recent 30)");
+                    color: Theme.text;
+                    font-weight: 600;
+                }
+                BarChart {
+                    bars: BlocksData.chart;
+                    y-labels: BlocksData.y-labels;
+                    empty-text: @tr("No usage recorded yet.");
+                }
+            }
+        }
+    }
+    StandardTableView {
+        vertical-stretch: 1;
+        columns: [
+            { title: @tr("Block start"), min-width: 150px },
+            { title: @tr("Status"), min-width: 80px },
+            { title: @tr("Active time"), min-width: 120px },
+            { title: @tr("Requests"), min-width: 80px },
+            { title: @tr("Total tokens"), min-width: 130px },
+            { title: @tr("Cost (USD)"), min-width: 100px },
+            { title: @tr("Cost / hour"), min-width: 100px },
+            { title: @tr("Models"), min-width: 160px, horizontal-stretch: 1 },
+        ];
+        rows: BlocksData.rows;
+    }
+    AnalysisNote { }
+}

@@ -383,3 +383,135 @@ msgstr "匯出除錯記錄…"
 
 msgid "Saves a text file with this client's recent activity and, when connected, the server's status, price list, record counts per machine and model, and recent server log. It contains machine names and IP addresses but no keys or tokens. Check it before sending it to anyone."
 msgstr "存成一個文字檔，內容是這個客戶端最近的操作；已連線時另外包含伺服器狀態、價格表、各機器各模型的紀錄統計與最近的伺服器 log。檔案中有機器名稱與 IP，但沒有金鑰或 Token。傳給別人之前請先看過內容。"
+
+msgid "Billing blocks"
+msgstr "計費區塊"
+
+msgid "Usage is grouped into 5-hour windows that start at the first request, rounded down to the hour."
+msgstr "用量依 5 小時區塊分組，區塊從第一個請求開始（往前取整點）。"
+
+msgid "Cost per block (most recent 30)"
+msgstr "各區塊費用（最近 30 個）"
+
+msgid "No usage recorded yet."
+msgstr "尚無用量紀錄。"
+
+msgid "Block start"
+msgstr "區塊開始"
+
+msgid "Status"
+msgstr "狀態"
+
+msgid "Active time"
+msgstr "使用時間"
+
+msgid "Requests"
+msgstr "請求數"
+
+msgid "Total tokens"
+msgstr "總 Token"
+
+msgid "Cost (USD)"
+msgstr "費用（USD）"
+
+msgid "Cost / hour"
+msgstr "每小時費用"
+
+msgid "Models"
+msgstr "模型"
+
+msgid "Projects"
+msgstr "專案"
+
+msgid "Project"
+msgstr "專案"
+
+msgid "Sessions"
+msgstr "Session"
+
+msgid "Last activity"
+msgstr "最後活動"
+
+msgid "Top model"
+msgstr "主要模型"
+
+msgid "Source"
+msgstr "來源"
+
+msgid "Duration"
+msgstr "時長"
+
+msgid "Overview"
+msgstr "總覽"
+
+msgid "Cost by model"
+msgstr "各模型費用"
+
+msgid "No usage in this range."
+msgstr "此範圍內沒有用量。"
+
+msgid "Usage reports"
+msgstr "用量報表"
+
+msgid "Cost"
+msgstr "費用"
+
+msgid "Tokens"
+msgstr "Token"
+
+msgid "Loading…"
+msgstr "載入中…"
+
+msgid "Export CSV"
+msgstr "匯出 CSV"
+
+msgid "Current billing block"
+msgstr "目前計費區塊"
+
+msgid "No active block. A new 5-hour block starts with the next request."
+msgstr "目前沒有進行中的區塊。下一個請求會開始新的 5 小時區塊。"
+
+msgid "Started"
+msgstr "開始時間"
+
+msgid "Resets at"
+msgstr "重置時間"
+
+msgid "Time left"
+msgstr "剩餘時間"
+
+msgid "Cost so far"
+msgstr "目前費用"
+
+msgid "Burn rate"
+msgstr "消耗速率"
+
+msgid "Projected: {} · {}"
+msgstr "預估：{} · {}"
+
+msgid "Analysis"
+msgstr "分析"
+
+msgid "Connect to a server in Manage › Connection first."
+msgstr "請先到「管理 › 連線」連上伺服器。"
+
+msgid "Hide sidebar"
+msgstr "隱藏側邊欄"
+
+msgid "Show sidebar"
+msgstr "顯示側邊欄"
+
+msgid "Manage"
+msgstr "管理"
+
+msgid "Minimize"
+msgstr "最小化"
+
+msgid "Restore"
+msgstr "還原"
+
+msgid "Maximize"
+msgstr "最大化"
+
+msgid "Close"
+msgstr "關閉"

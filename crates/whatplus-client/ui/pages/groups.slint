@@ -1,0 +1,83 @@
+// 分析 › 專案、Session（共用範圍選擇）。
+import { ComboBox, StandardTableView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Analysis, GroupData } from "../analysis_state.slint";
+import { AnalysisHeader, AnalysisNote, ExportButton } from "../widgets/analysis.slint";
+
+component GroupToolbar inherits HorizontalLayout {
+    in property <string> summary;
+    callback export();
+    spacing: 10px;
+    ComboBox {
+        width: 150px;
+        model: GroupData.range-options;
+        current-index <=> GroupData.range-index;
+        selected => { Analysis.load(); }
+    }
+    Text {
+        text: root.summary;
+        color: Theme.text-muted;
+        font-size: Theme.font-small;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+        overflow: elide;
+    }
+    ExportButton {
+        clicked => { root.export(); }
+    }
+}
+
+export component ProjectsPage inherits VerticalLayout {
+    init => { Analysis.load(); }
+    padding: Theme.page-padding;
+    spacing: Theme.gap + 4px;
+    AnalysisHeader { title: @tr("Projects"); }
+    GroupToolbar {
+        summary: GroupData.project-summary;
+        export => { GroupData.export-projects(); }
+    }
+    StandardTableView {
+        vertical-stretch: 1;
+        columns: [
+            { title: @tr("Project"), min-width: 200px, horizontal-stretch: 1 },
+            { title: @tr("Sources"), min-width: 170px },
+            { title: @tr("Sessions"), min-width: 90px },
+            { title: @tr("Last activity"), min-width: 150px },
+            { title: @tr("Total tokens"), min-width: 130px },
+            { title: @tr("Cost (USD)"), min-width: 100px },
+            { title: @tr("Top model"), min-width: 150px },
+        ];
+        rows: GroupData.project-rows;
+        sort-ascending(index) => { GroupData.sort-projects(index, true); }
+        sort-descending(index) => { GroupData.sort-projects(index, false); }
+    }
+    AnalysisNote { }
+}
+
+export component SessionsPage inherits VerticalLayout {
+    init => { Analysis.load(); }
+    padding: Theme.page-padding;
+    spacing: Theme.gap + 4px;
+    AnalysisHeader { title: @tr("Sessions"); }
+    GroupToolbar {
+        summary: GroupData.session-summary;
+        export => { GroupData.export-sessions(); }
+    }
+    StandardTableView {
+        vertical-stretch: 1;
+        columns: [
+            { title: @tr("Last activity"), min-width: 150px },
+            { title: @tr("Project"), min-width: 150px, horizontal-stretch: 1 },
+            { title: @tr("Source"), min-width: 110px },
+            { title: @tr("Duration"), min-width: 110px },
+            { title: @tr("Requests"), min-width: 80px },
+            { title: @tr("Total tokens"), min-width: 130px },
+            { title: @tr("Cost (USD)"), min-width: 100px },
+            { title: @tr("Models"), min-width: 140px },
+        ];
+        rows: GroupData.session-rows;
+        sort-ascending(index) => { GroupData.sort-sessions(index, true); }
+        sort-descending(index) => { GroupData.sort-sessions(index, false); }
+    }
+    AnalysisNote { }
+}

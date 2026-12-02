@@ -88,6 +88,18 @@ impl Ctx {
         req: Request,
         on_ok: impl FnOnce(&Ctx, &AppWindow, Response) + Send + 'static,
     ) {
+        self.call_result(req, move |ctx, ui, result| match result {
+            Ok(resp) => on_ok(ctx, ui, resp),
+            Err(e) => ctx.error(e),
+        });
+    }
+
+    /// 送出請求；成功或失敗都在 UI 執行緒呼叫 `done`（錯誤不會自動顯示）。
+    pub fn call_result(
+        &self,
+        req: Request,
+        done: impl FnOnce(&Ctx, &AppWindow, Result<Response, String>) + Send + 'static,
+    ) {
         self.set_busy(true);
         let ctx = self.clone();
         let kind = debug_log::request_kind(&req);
@@ -101,10 +113,7 @@ impl Ctx {
                     Err(e) => debug_log::record("WARN", &format!("{kind}: failed ({ms} ms): {e}")),
                 }
                 let Some(ui) = ctx.ui.upgrade() else { return };
-                match result {
-                    Ok(resp) => on_ok(&ctx, &ui, resp),
-                    Err(e) => ctx.error(e),
-                }
+                done(&ctx, &ui, result.map_err(|e| e.to_string()));
             });
     }
 }

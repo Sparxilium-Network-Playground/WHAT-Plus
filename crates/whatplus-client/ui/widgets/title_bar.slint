@@ -1,0 +1,191 @@
+// 自訂標題列（視窗沒有系統外框）：側邊欄開關、分析／管理面板切換、拖曳區、縮小／放大／關閉。
+import { Theme } from "../theme.slint";
+import { Nav, StatusBar } from "../state.slint";
+
+// 視窗操作由 Rust 處理（winit）。resize 的方向：0 上、1 下、2 左、3 右、4 左上、5 右上、6 左下、7 右下。
+export global WindowCtl {
+    in property <bool> maximized;
+    callback drag();
+    callback minimize();
+    callback toggle-maximize();
+    callback close();
+    callback resize(int);
+}
+
+// 線條圖示（向量繪製，16×16 座標）。
+component Icon inherits Path {
+    in property <color> color: Theme.text-muted;
+    width: 16px;
+    height: 16px;
+    viewbox-width: 16;
+    viewbox-height: 16;
+    stroke: root.color;
+    stroke-width: 1.4px;
+    fill: transparent;
+}
+
+component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> tip;
+    in property <bool> checked;
+    callback clicked();
+    width: 30px;
+    height: 26px;
+    border-radius: 5px;
+    background: root.checked ? Theme.nav-selected : (ta.has-hover ? Theme.nav-hover : transparent);
+    accessible-role: button;
+    accessible-label: root.tip;
+    accessible-checked: root.checked;
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    Icon {
+        commands: root.icon;
+        color: root.checked ? Theme.text : Theme.text-muted;
+    }
+}
+
+// 面板切換：圖示＋文字，選取時有底色。
+component PanelTab inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    in property <bool> checked;
+    callback clicked();
+    height: 26px;
+    width: row.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: 5px;
+    background: root.checked ? Theme.nav-selected : (ta.has-hover ? Theme.nav-hover : transparent);
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checked: root.checked;
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    row := HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 6px;
+        alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                commands: root.icon;
+                color: root.checked ? Theme.text : Theme.text-muted;
+            }
+        }
+        Text {
+            text: root.text;
+            color: root.checked ? Theme.text : Theme.text-muted;
+            font-size: Theme.font-small;
+            font-weight: root.checked ? 600 : 400;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Windows 風格的視窗按鈕。
+component WindowButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> tip;
+    in property <bool> danger;
+    callback clicked();
+    width: 46px;
+    background: ta.pressed ? (root.danger ? #c42b1c : Theme.nav-selected) : ta.has-hover ? (root.danger ? #e81123 : Theme.nav-hover) : transparent;
+    accessible-role: button;
+    accessible-label: root.tip;
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    Icon {
+        width: 10px;
+        height: 10px;
+        viewbox-width: 10;
+        viewbox-height: 10;
+        stroke-width: 1px;
+        commands: root.icon;
+        color: root.danger && ta.has-hover ? #ffffff : Theme.text;
+    }
+}
+
+export component TitleBar inherits Rectangle {
+    height: 36px;
+    background: Theme.sidebar-bg;
+    HorizontalLayout {
+        padding-left: 10px;
+        spacing: 6px;
+        VerticalLayout {
+            alignment: center;
+            Image {
+                width: 18px;
+                height: 18px;
+                source: @image-url("../../assets/icon.png");
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: "M 2 3 L 14 3 L 14 13 L 2 13 Z M 6 3 L 6 13";
+                tip: Nav.sidebar-visible ? @tr("Hide sidebar") : @tr("Show sidebar");
+                checked: Nav.sidebar-visible;
+                clicked => { Nav.sidebar-visible = !Nav.sidebar-visible; }
+            }
+        }
+        Rectangle { width: 4px; }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 2px;
+                alignment: start;
+                PanelTab {
+                    icon: "M 2 14 L 14 14 M 4 12 L 4 8 M 8 12 L 8 3 M 12 12 L 12 6";
+                    text: @tr("Analysis");
+                    checked: Nav.panel == 0;
+                    clicked => { Nav.show-panel(0); }
+                }
+                PanelTab {
+                    icon: "M 2 3 L 14 3 L 14 7 L 2 7 Z M 2 9 L 14 9 L 14 13 L 2 13 Z M 4.5 5 L 6 5 M 4.5 11 L 6 11";
+                    text: @tr("Manage");
+                    checked: Nav.panel == 1;
+                    clicked => { Nav.show-panel(1); }
+                }
+            }
+        }
+        // 拖曳區：按住移動視窗，連按兩下放大／還原。
+        Rectangle {
+            horizontal-stretch: 1;
+            drag := TouchArea {
+                pointer-event(e) => {
+                    if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                        WindowCtl.drag();
+                    }
+                }
+                double-clicked => { WindowCtl.toggle-maximize(); }
+            }
+            Text {
+                text: "WHAT Plus";
+                color: Theme.text-muted;
+                font-size: Theme.font-small;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        WindowButton {
+            icon: "M 0 5 L 10 5";
+            tip: @tr("Minimize");
+            clicked => { WindowCtl.minimize(); }
+        }
+        WindowButton {
+            icon: WindowCtl.maximized ? "M 0 2 L 8 2 L 8 10 L 0 10 Z M 2 2 L 2 0 L 10 0 L 10 8 L 8 8" : "M 0 0 L 10 0 L 10 10 L 0 10 Z";
+            tip: WindowCtl.maximized ? @tr("Restore") : @tr("Maximize");
+            clicked => { WindowCtl.toggle-maximize(); }
+        }
+        WindowButton {
+            icon: "M 0 0 L 10 10 M 10 0 L 0 10";
+            tip: @tr("Close");
+            danger: true;
+            clicked => { WindowCtl.close(); }
+        }
+    }
+}

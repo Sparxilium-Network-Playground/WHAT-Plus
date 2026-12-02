@@ -2,6 +2,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod analysis;
 mod backend;
 mod convert;
 mod ctx;
@@ -9,6 +10,7 @@ mod debug_log;
 mod i18n;
 mod pages;
 mod settings;
+mod window;
 
 use std::sync::{Arc, Mutex};
 
@@ -43,6 +45,8 @@ fn main() -> Result<(), slint::PlatformError> {
         settings,
         store,
     };
+    window::init(&ui);
     pages::init(&ctx, &ui);
+    analysis::init(&ctx, &ui);
     ui.run()
 }

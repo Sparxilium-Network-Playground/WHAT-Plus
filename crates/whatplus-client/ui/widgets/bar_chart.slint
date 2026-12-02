@@ -1,0 +1,125 @@
+// 堆疊長條圖：每根長條由下而上為 Claude Code（a）、Codex（b）、Antigravity（c）。
+// Y 軸刻度文字由 Rust 計算（y-labels 由上到下 5 個）。滑鼠移過顯示 tooltip。
+import { Theme } from "../theme.slint";
+import { ChartBar } from "../analysis_state.slint";
+
+export component BarChart inherits Rectangle {
+    in property <[ChartBar]> bars;
+    in property <[string]> y-labels;
+    in property <string> empty-text;
+
+    property <length> axis-w: 64px;
+    property <length> top-pad: 10px;
+    property <length> label-h: 22px;
+    property <length> plot-w: max(1px, root.width - root.axis-w - 8px);
+    property <length> plot-h: max(1px, root.height - root.top-pad - root.label-h);
+    property <length> slot-w: root.plot-w / max(1, root.bars.length);
+    property <length> bar-w: max(2px, min(30px, root.slot-w * 0.72));
+    // X 軸標籤間隔：避免文字重疊，每個標籤至少 52px。
+    property <int> label-every: max(1, Math.ceil(52px / root.slot-w));
+    property <int> hovered: area.has-hover && root.bars.length > 0
+        ? max(0, min(root.bars.length - 1, Math.floor((area.mouse-x) / root.slot-w)))
+        : -1;
+
+    min-height: 180px;
+
+    // 格線與 Y 軸刻度
+    for label[i] in root.y-labels: Rectangle {
+        x: 0;
+        y: root.top-pad + root.plot-h * i / max(1, root.y-labels.length - 1) - 8px;
+        width: root.width;
+        height: 16px;
+        Text {
+            x: 0;
+            width: root.axis-w - 8px;
+            text: label;
+            color: Theme.text-faint;
+            font-size: 11px;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            x: root.axis-w;
+            y: 8px;
+            width: root.plot-w;
+            height: 1px;
+            background: Theme.chart-grid;
+        }
+    }
+
+    // 長條
+    for bar[i] in root.bars: Rectangle {
+        x: root.axis-w + i * root.slot-w;
+        y: root.top-pad;
+        width: root.slot-w;
+        height: root.plot-h;
+        background: i == root.hovered ? Theme.chart-hover : transparent;
+
+        Rectangle {
+            x: (parent.width - root.bar-w) / 2;
+            width: root.bar-w;
+            height: root.plot-h * min(1.0, bar.a);
+            y: parent.height - self.height;
+            background: Theme.series-claude;
+        }
+        Rectangle {
+            x: (parent.width - root.bar-w) / 2;
+            width: root.bar-w;
+            height: root.plot-h * min(1.0, bar.b);
+            y: parent.height - root.plot-h * min(1.0, bar.a) - self.height;
+            background: Theme.series-codex;
+        }
+        Rectangle {
+            x: (parent.width - root.bar-w) / 2;
+            width: root.bar-w;
+            height: root.plot-h * min(1.0, bar.c);
+            y: parent.height - root.plot-h * min(1.0, bar.a + bar.b) - self.height;
+            background: Theme.series-antigravity;
+        }
+
+        if Math.mod(root.bars.length - 1 - i, root.label-every) == 0: Text {
+            y: root.plot-h + 4px;
+            x: (parent.width - self.width) / 2;
+            text: bar.label;
+            color: Theme.text-faint;
+            font-size: 11px;
+        }
+    }
+
+    area := TouchArea {
+        x: root.axis-w;
+        y: root.top-pad;
+        width: root.plot-w;
+        height: root.plot-h;
+    }
+
+    if root.bars.length == 0: Text {
+        text: root.empty-text;
+        color: Theme.text-faint;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    // Tooltip
+    if root.hovered >= 0: Rectangle {
+        property <length> tip-w: tip-text.preferred-width + 20px;
+        property <length> want-x: root.axis-w + (root.hovered + 0.5) * root.slot-w + 12px;
+        x: want-x + self.tip-w > root.width ? want-x - self.tip-w - 24px : want-x;
+        y: root.top-pad + 4px;
+        width: self.tip-w;
+        height: tip-text.preferred-height + 14px;
+        background: Theme.dark ? #0f141d : #ffffff;
+        border-color: Theme.panel-border;
+        border-width: 1px;
+        border-radius: 4px;
+        drop-shadow-blur: 8px;
+        drop-shadow-color: #00000040;
+        tip-text := Text {
+            x: 10px;
+            y: 7px;
+            text: root.bars[root.hovered].tip;
+            color: Theme.text;
+            font-size: 12px;
+        }
+    }
+}

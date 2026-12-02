@@ -1,4 +1,4 @@
-// 左側導覽。未連線時只有「連線」與「偏好設定」可用。
+// 左側導覽：依目前面板（分析／管理）顯示不同的頁面。未連線時只有「連線」與「偏好設定」可用。
 import { Theme } from "../theme.slint";
 import { Nav, Page, StatusBar } from "../state.slint";
 
@@ -31,35 +31,55 @@ component NavHeader inherits Text {
     font-weight: 600;
 }
 
+component AnalysisNav inherits VerticalLayout {
+    spacing: 2px;
+    alignment: start;
+    vertical-stretch: 0;
+    NavHeader { text: @tr("Analysis"); }
+    NavItem { text: @tr("Overview"); page: Page.overview; enabled: StatusBar.connected; }
+    NavItem { text: @tr("Usage reports"); page: Page.reports; enabled: StatusBar.connected; }
+    NavItem { text: @tr("Projects"); page: Page.projects; enabled: StatusBar.connected; }
+    NavItem { text: @tr("Sessions"); page: Page.sessions; enabled: StatusBar.connected; }
+    NavItem { text: @tr("Billing blocks"); page: Page.blocks; enabled: StatusBar.connected; }
+    if !StatusBar.connected: Text {
+        text: @tr("Connect to a server in Manage › Connection first.");
+        color: Theme.text-faint;
+        font-size: Theme.font-small;
+        wrap: word-wrap;
+    }
+}
+
+component ManageNav inherits VerticalLayout {
+    spacing: 2px;
+    alignment: start;
+    vertical-stretch: 0;
+    NavItem { text: @tr("Connection"); page: Page.connection; }
+    NavItem { text: @tr("Server status"); page: Page.status; enabled: StatusBar.connected; }
+    Rectangle { height: 8px; }
+    NavHeader { text: @tr("Reports"); }
+    NavItem { text: @tr("Send now"); page: Page.push; enabled: StatusBar.connected; }
+    NavItem { text: @tr("Schedules"); page: Page.schedules; enabled: StatusBar.connected; }
+    NavItem { text: @tr("Discord channels"); page: Page.destinations; enabled: StatusBar.connected; }
+    NavItem { text: @tr("Prices"); page: Page.pricing; enabled: StatusBar.connected; }
+    Rectangle { height: 8px; }
+    NavHeader { text: @tr("Sources"); }
+    NavItem { text: @tr("Machines"); page: Page.machines; enabled: StatusBar.connected; }
+}
+
 export component Sidebar inherits Rectangle {
     background: Theme.sidebar-bg;
     VerticalLayout {
         padding: 10px;
         spacing: 2px;
         Text {
-            text: "WHAT Plus";
-            color: Theme.text;
-            font-size: 18px;
-            font-weight: 700;
-        }
-        Text {
             text: StatusBar.connected ? StatusBar.connected-as : @tr("Not connected");
             color: StatusBar.connected ? Theme.good : Theme.text-faint;
             font-size: Theme.font-small;
             overflow: elide;
         }
-        Rectangle { height: 10px; }
-        NavItem { text: @tr("Connection"); page: Page.connection; }
-        NavItem { text: @tr("Server status"); page: Page.status; enabled: StatusBar.connected; }
         Rectangle { height: 8px; }
-        NavHeader { text: @tr("Reports"); }
-        NavItem { text: @tr("Send now"); page: Page.push; enabled: StatusBar.connected; }
-        NavItem { text: @tr("Schedules"); page: Page.schedules; enabled: StatusBar.connected; }
-        NavItem { text: @tr("Discord channels"); page: Page.destinations; enabled: StatusBar.connected; }
-        NavItem { text: @tr("Prices"); page: Page.pricing; enabled: StatusBar.connected; }
-        Rectangle { height: 8px; }
-        NavHeader { text: @tr("Sources"); }
-        NavItem { text: @tr("Machines"); page: Page.machines; enabled: StatusBar.connected; }
+        if Nav.panel == 0: AnalysisNav { }
+        if Nav.panel != 0: ManageNav { }
         Rectangle { vertical-stretch: 1; }
         NavItem { text: @tr("Preferences"); page: Page.preferences; }
         if StatusBar.busy: Text {

@@ -1,9 +1,27 @@
 // 前後端介面：每頁一個 global。Rust 只寫入已格式化好的字串。
 
-export enum Page { connection, status, push, schedules, destinations, pricing, machines, preferences }
+export enum Page { overview, reports, projects, sessions, blocks, connection, status, push, schedules, destinations, pricing, machines, preferences }
 
 export global Nav {
     in-out property <Page> page: Page.connection;
+    // 目前的面板：0 = 分析、1 = 管理。
+    in-out property <int> panel: 1;
+    in-out property <bool> sidebar-visible: true;
+    // 各面板上次開啟的頁面（切換面板時回到這裡）。
+    in-out property <Page> last-analysis: Page.overview;
+    in-out property <Page> last-manage: Page.connection;
+    // 切換面板並開啟該面板上次的頁面。
+    public function show-panel(p: int) {
+        if p == root.panel { return; }
+        if p == 0 {
+            root.last-manage = root.page;
+            root.page = root.last-analysis;
+        } else {
+            root.last-analysis = root.page;
+            root.page = root.last-manage;
+        }
+        root.panel = p;
+    }
 }
 
 export global StatusBar {

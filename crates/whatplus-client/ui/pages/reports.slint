@@ -1,0 +1,71 @@
+// 分析 › 用量報表：日／週／月、範圍、費用或 token 圖表、可排序表格。
+import { ComboBox, StandardTableView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Analysis, ReportData } from "../analysis_state.slint";
+import { Panel } from "../widgets/common.slint";
+import { BarChart } from "../widgets/bar_chart.slint";
+import { AnalysisHeader, AnalysisNote, ExportButton, Segmented, StatRow } from "../widgets/analysis.slint";
+
+export component ReportsPage inherits VerticalLayout {
+    init => { Analysis.load(); }
+    padding: Theme.page-padding;
+    spacing: Theme.gap + 4px;
+    AnalysisHeader { title: @tr("Usage reports"); }
+    HorizontalLayout {
+        spacing: 10px;
+        Segmented {
+            options: [@tr("Daily"), @tr("Weekly"), @tr("Monthly")];
+            current-index <=> ReportData.granularity;
+            selected => {
+                ReportData.granularity-changed();
+                Analysis.load();
+            }
+        }
+        ComboBox {
+            width: 150px;
+            model: ReportData.range-options;
+            current-index <=> ReportData.range-index;
+            selected => { Analysis.load(); }
+        }
+        Segmented {
+            options: [@tr("Cost"), @tr("Tokens")];
+            current-index <=> ReportData.metric;
+            selected => { Analysis.load(); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        ExportButton {
+            clicked => { ReportData.export(); }
+        }
+    }
+    StatRow { cards: ReportData.cards; }
+    Panel {
+        height: 230px;
+        BarChart {
+            x: 10px;
+            y: 10px;
+            width: parent.width - 20px;
+            height: parent.height - 20px;
+            bars: ReportData.chart;
+            y-labels: ReportData.y-labels;
+            empty-text: @tr("No usage in this range.");
+        }
+    }
+    StandardTableView {
+        vertical-stretch: 1;
+        min-height: 160px;
+        columns: [
+            { title: @tr("Period"), min-width: 175px },
+            { title: @tr("Models"), min-width: 120px, horizontal-stretch: 1 },
+            { title: @tr("Input"), min-width: 80px },
+            { title: @tr("Output"), min-width: 90px },
+            { title: @tr("Cache write"), min-width: 105px },
+            { title: @tr("Cache read"), min-width: 115px },
+            { title: @tr("Total tokens"), min-width: 120px },
+            { title: @tr("Cost (USD)"), min-width: 95px },
+        ];
+        rows: ReportData.rows;
+        sort-ascending(index) => { ReportData.sort(index, true); }
+        sort-descending(index) => { ReportData.sort(index, false); }
+    }
+    AnalysisNote { }
+}

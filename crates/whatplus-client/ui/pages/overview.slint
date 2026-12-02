@@ -1,0 +1,96 @@
+// 分析 › 總覽：今日／本週／本月／最近 30 天、每日費用圖、模型排行、目前計費區塊。
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Analysis, OverviewData } from "../analysis_state.slint";
+import { Panel } from "../widgets/common.slint";
+import { BarChart } from "../widgets/bar_chart.slint";
+import { AnalysisHeader, AnalysisNote, ActiveBlockCard, StatRow, UsageBar } from "../widgets/analysis.slint";
+
+export component OverviewPage inherits VerticalLayout {
+    init => { Analysis.load(); }
+    padding: Theme.page-padding;
+    spacing: Theme.gap + 4px;
+    AnalysisHeader { title: @tr("Overview"); }
+    ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            spacing: Theme.gap + 4px;
+            padding-right: 12px;
+            StatRow { cards: OverviewData.cards; }
+            Panel {
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 8px;
+                    Text {
+                        text: OverviewData.range-title;
+                        color: Theme.text;
+                        font-weight: 600;
+                    }
+                    BarChart {
+                        height: 240px;
+                        bars: OverviewData.chart;
+                        y-labels: OverviewData.y-labels;
+                        empty-text: @tr("No usage recorded yet.");
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: Theme.gap + 4px;
+                Panel {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 8px;
+                        Text {
+                            text: @tr("Cost by model");
+                            color: Theme.text;
+                            font-weight: 600;
+                        }
+                        if OverviewData.models.length == 0: Text {
+                            text: @tr("No usage in this range.");
+                            color: Theme.text-muted;
+                        }
+                        for model in OverviewData.models: VerticalLayout {
+                            spacing: 3px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text {
+                                    text: model.name;
+                                    color: Theme.text;
+                                    font-size: Theme.font-small;
+                                    overflow: elide;
+                                    horizontal-stretch: 1;
+                                }
+                                Text {
+                                    text: model.tokens;
+                                    color: Theme.text-faint;
+                                    font-size: Theme.font-small;
+                                }
+                                Text {
+                                    text: model.cost;
+                                    color: Theme.text;
+                                    font-size: Theme.font-small;
+                                    font-weight: 600;
+                                    min-width: 64px;
+                                    horizontal-alignment: right;
+                                }
+                            }
+                            UsageBar {
+                                height: 6px;
+                                used: model.share;
+                                projected: 0;
+                                bar-color: Theme.series(model.source-index);
+                            }
+                        }
+                        Rectangle { vertical-stretch: 1; }
+                    }
+                }
+                ActiveBlockCard {
+                    horizontal-stretch: 1;
+                    block: OverviewData.active-block;
+                }
+            }
+        }
+    }
+    AnalysisNote { }
+}
