@@ -1,4 +1,4 @@
-//! 分析頁的數字、金額、時間格式化（移植自 WHAT）。
+//! 分析頁的數字、金額、時間格式化。
 
 use jiff::{Timestamp, tz::TimeZone};
 

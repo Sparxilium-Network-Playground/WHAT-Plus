@@ -20,7 +20,7 @@
   - 第一次連線時比對伺服器指紋。
   - 還沒設定管理金鑰前，伺服器不接受任何連線。
 
-費用由伺服器依公開 API 價格（LiteLLM 價格表）估算，**不是**實際帳單；價格表可以在管理客戶端查詢各模型的單價，也可以手動或每天自動更新，更新後所有紀錄都會重新計算。用量讀取沿用 WHAT（What Have I Actually Transacted）與 [ccusage](https://github.com/ryoppippi/ccusage)。
+費用由伺服器依公開 API 價格（LiteLLM 價格表）估算，**不是**實際帳單；價格表可以在管理客戶端查詢各模型的單價，也可以手動或每天自動更新，更新後所有紀錄都會重新計算。用量讀取使用 [ccusage](https://github.com/ryoppippi/ccusage)。
 
 ## 組成
 

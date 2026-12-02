@@ -1,4 +1,4 @@
-//! 各分析頁的計算（純函式）。移植自 WHAT 的 `what-service::query`。
+//! 各分析頁的計算（純函式）。
 
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};

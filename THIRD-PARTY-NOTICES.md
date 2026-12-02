@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-WHAT is licensed under the GNU Affero General Public License v3.0 or later (see `LICENSE`).
+WHAT Plus is licensed under the GNU Affero General Public License v3.0 or later (see `LICENSE`).
 It includes or depends on the following third-party works.
 
 ## ccusage
@@ -53,7 +53,7 @@ SOFTWARE.
 
 - Source: https://slint.dev — used as the GUI toolkit (`slint`, `slint-build`).
 - License: GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0.
-  WHAT uses Slint under the GPL-3.0; section 13 of the GNU GPL v3 and the GNU AGPL v3
+  WHAT Plus uses Slint under the GPL-3.0; section 13 of the GNU GPL v3 and the GNU AGPL v3
   permits combining the two in one work.
 
 ## SQLite

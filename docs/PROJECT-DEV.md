@@ -35,8 +35,8 @@ whatplus-client ──Status/Schedules/...─────┘  ▲
 
 | Crate | 職責 |
 |---|---|
-| `what-core`、`what-sources`、`what-pricing` | 從 WHAT 複製：資料模型（含 `PricingInput`）、ccusage 轉接（只產生未計價的紀錄）、價格表與計價（`PricingTable::price`）、列出與搜尋模型單價（`catalog.rs`，`PricingTable::search`） |
-| `what-query` | 用量分析（總覽、期間報表、專案、Session、計費區塊），移植自 WHAT 的 `what-service::query`；結果型別可序列化，伺服器計算、客戶端顯示 |
+| `what-core`、`what-sources`、`what-pricing` | 資料模型（含 `PricingInput`）、ccusage 轉接（只產生未計價的紀錄）、價格表與計價（`PricingTable::price`）、列出與搜尋模型單價（`catalog.rs`，`PricingTable::search`） |
+| `what-query` | 用量分析（總覽、期間報表、專案、Session、計費區塊）；結果型別可序列化，伺服器計算、客戶端顯示 |
 | `whatplus-proto` | `Request` / `Response`、資料型別、封包（4 bytes 長度＋JSON，上限 16 MB） |
 | `whatplus-ssh` | 金鑰掃描／解析／產生（只支援 Ed25519）、指紋、IP 白名單、用戶端連線（TOFU） |
 | `whatplus-term` | 伺服器與來源端 TUI 共用的純文字繪製（GitStatus 風格） |
@@ -78,7 +78,7 @@ ui/
   app.slint            主視窗：自訂標題列＋側邊導覽（依面板）＋頁面；視窗沒有系統外框（no-frame），邊緣有調整大小的細條
   state.slint          前後端介面：每頁一個 global；Nav 有目前的面板（分析／管理）與側邊欄開關
   analysis_state.slint 分析面板的 global（篩選、總覽、報表、專案／Session、計費區塊）
-  theme.slint          色彩與尺寸（同 WHAT）
+  theme.slint          色彩與尺寸
   widgets/             common（PageFrame、FormRow、CheckList、ContentOptions、ListRow）、sidebar、title_bar（WindowCtl）、analysis（統計卡、頁首篩選、目前區塊卡片）、bar_chart
   pages/               每頁一個檔案
 lang/zh_TW/LC_MESSAGES/whatplus-client.po
@@ -90,7 +90,7 @@ src/
   convert.rs           協定型別 ↔ Slint 結構
   i18n.rs              Rust 端文字的中英文
   window.rs            標題列的視窗操作（winit：drag_window、drag_resize_window、最大化／最小化）
-  analysis/            分析面板：送 Analyze 請求、把結果畫到各頁（移植自 WHAT 的 views）、表格排序與匯出 CSV
+  analysis/            分析面板：送 Analyze 請求、把結果畫到各頁、表格排序與匯出 CSV
   pages/               每頁一個 controller
 ```
 

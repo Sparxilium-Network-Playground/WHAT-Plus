@@ -6,7 +6,7 @@
 
 參考：
 - 伺服器邏輯：`C:/code/GitStatus`（設定 revision、Admin TUI、Sanitizer、fail-closed、只發不收的 Discord Bot、setup.sh）
-- 用量讀取：`C:/code/What-Have-I-Actually-Transacted`（`what-core`、`what-sources`、`what-pricing`，底層為 ccusage）
+- 用量讀取：`what-core`、`what-sources`、`what-pricing`，底層為 ccusage
 
 ## 元件
 
@@ -38,7 +38,7 @@
 
 ## 資料
 
-- 來源端讀取**原始紀錄**（沿用 WHAT 的 `UsageRecord`：時間、工具、模型、token、專案、Session），附上計價用的原始資料（`PricingInput`）後上傳；費用由伺服器依它的價格表計算（2026-11-29 起，原本由來源端計價）。
+- 來源端讀取**原始紀錄**（`what-core` 的 `UsageRecord`：時間、工具、模型、token、專案、Session），附上計價用的原始資料（`PricingInput`）後上傳；費用由伺服器依它的價格表計算（2026-11-29 起，原本由來源端計價）。
 - 增量上傳：來源端記錄伺服器最後確認的位置；伺服器以「來源 + 紀錄 ID」去重（`INSERT OR IGNORE`），重送不會重複計算。
 - 伺服器 SQLite：`source_key`、`usage_record`、`report_schedule`、`discord_destination`、`delivery_log`、`runtime_status`、`configuration_state(revision)`。設定變更一律在 transaction 內 `revision + 1`（同 GitStatus `ConfigStore.mutate`）。
 
@@ -63,7 +63,7 @@
 
 ```
 crates/
-  what-core, what-sources, what-pricing   從 WHAT 複製（Docker build context 無法參考 repo 以外的路徑）
+  what-core, what-sources, what-pricing   資料模型、ccusage 轉接、價格表與計價
   whatplus-proto     訊息型別、角色、序列化（server / agent / client 共用）
   whatplus-ssh       russh 共用：金鑰載入、.pub / authorized_keys 解析、指紋、known_hosts、IP 白名單
   whatplus-server    binary：run / admin(TUI)
