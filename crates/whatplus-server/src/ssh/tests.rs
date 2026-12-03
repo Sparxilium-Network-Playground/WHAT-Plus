@@ -308,7 +308,10 @@ async fn tofu_roles_and_upload() {
 
     // 用量分析：全部機器有今天的費用，篩選不存在的機器則為 0；範圍 0 天被拒絕。
     let analyze = |machines: Vec<String>, range_days: u32| Request::Analyze {
-        query: what_query::AnalysisQuery::Overview { range_days },
+        query: what_query::AnalysisQuery::Overview {
+            range_days,
+            range: None,
+        },
         filter: what_query::AnalysisFilter {
             sources: vec![],
             machines,
@@ -334,6 +337,20 @@ async fn tofu_roles_and_upload() {
         .unwrap();
     assert_eq!(today_cost(none), 0.0);
     assert!(admin.request(analyze(vec![], 0)).await.is_err());
+    // 指定區間：結束早於開始、總覽超過 366 天都被拒絕。
+    let between = |since: &str, until: &str| Request::Analyze {
+        query: what_query::AnalysisQuery::Overview {
+            range_days: 30,
+            range: Some(what_query::RangePreset::Between {
+                since: since.parse().unwrap(),
+                until: until.parse().unwrap(),
+            }),
+        },
+        filter: what_query::AnalysisFilter::default(),
+    };
+    assert!(admin.request(between("2026-01-01", "2026-01-31")).await.is_ok());
+    assert!(admin.request(between("2026-01-31", "2026-01-01")).await.is_err());
+    assert!(admin.request(between("2024-01-01", "2026-01-01")).await.is_err());
 
     // 搜尋價格表；過長的關鍵字被拒絕。
     let Response::PriceList { models, total } = admin

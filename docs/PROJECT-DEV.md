@@ -79,7 +79,7 @@ ui/
   state.slint          前後端介面：每頁一個 global；Nav 有目前的面板（分析／管理）與側邊欄開關
   analysis_state.slint 分析面板的 global（篩選、總覽、報表、專案／Session、計費區塊）
   theme.slint          色彩與尺寸
-  widgets/             common（PageFrame、FormRow、CheckList、ContentOptions、ListRow）、sidebar、title_bar（WindowCtl）、analysis（統計卡、頁首篩選、目前區塊卡片）、bar_chart、pie_chart（環圈圖：每塊的 SVG path 由 `src/analysis/share.rs` 算好，Slint 用 `Path` 疊起來）、confirm_dialog、discord_embed
+  widgets/             common（PageFrame、FormRow、CheckList、ContentOptions、ListRow）、sidebar、title_bar（WindowCtl）、analysis（統計卡、頁首篩選、目前區塊卡片）、bar_chart、pie_chart（環圈圖：每塊的 SVG path 由 `src/analysis/share.rs` 算好，Slint 用 `Path` 疊起來）、range_bar（總覽的範圍快速選擇與自訂日期，用 std-widgets 的 `DatePickerPopup`）、confirm_dialog、discord_embed
   pages/               每頁一個檔案
 lang/zh_TW/LC_MESSAGES/whatplus-client.po
 src/
@@ -109,7 +109,7 @@ src/
 - `PreviewSchedule { schedule, language }`、`RunSchedule { schedule }`（2026-12-03 加入，沒有升版）：用表單上的排程（可以還沒儲存）產生或發送最近一期的報告（`latest_due` → `scheduled_period`），不更新排程的執行紀錄。預覽不需要頻道。
 - `Response::Preview` 新增 `embed: Option<EmbedPreview>`（標題、描述、色條顏色、各欄位、頁尾，與送到 Discord 的 embed 相同；serde 預設 `None`）。客戶端用 `StyledText` 解析 Discord Markdown 畫出 Discord 樣式的預覽（`widgets/discord_embed.slint`、`src/embed.rs`）；舊版伺服器沒有這個欄位時改顯示純文字。預設字型的中文沒有粗體字面，粗體只對英數字有效。
 - `ReportContent` 新增 `models`（各模型列出方式）、`compare`（與上一期比較，預設開）、`filter`（`what_query::AnalysisFilter`，只統計部分機器與工具）；都有 serde 預設值，舊的排程設定與舊版客戶端仍可讀取。舊版伺服器會忽略這些欄位。
-- `Analyze { query, filter }` → `Analysis { result, timezone, machines }`（2026-12-03 加入，沒有升版）：分析面板的資料。`query` 是 `what_query::AnalysisQuery`（總覽、期間報表、專案、Session、計費區塊），`filter` 是來源與機器（空的代表全部）。伺服器只讀需要的期間（`what_query::needed_since`），依機器篩選後用 `what_query::run` 計算，時區用伺服器設定、一週從週一開始。Session 最多回傳最近的 5000 個，計費區塊只看最近 180 天。客戶端不保存紀錄，每次換頁或改篩選都重新查詢，較舊的回應直接丟棄。
+- `Analyze { query, filter }` → `Analysis { result, timezone, machines }`（2026-12-03 加入，沒有升版）：分析面板的資料。`query` 是 `what_query::AnalysisQuery`（總覽、期間報表、專案、Session、計費區塊），`filter` 是來源與機器（空的代表全部）。伺服器只讀需要的期間（`what_query::needed_since`），依機器篩選後用 `what_query::run` 計算，時區用伺服器設定、一週從週一開始。Session 最多回傳最近的 5000 個，計費區塊只看最近 180 天。客戶端不保存紀錄，每次換頁或改篩選都重新查詢，較舊的回應直接丟棄。總覽查詢 `Overview { range_days, range }`：`range`（`RangePreset`，含 2026-12-04 加入的 `Between { since, until }` 自訂區間）有值時以它為準，最長 366 天；最近 N 天只送 `range_days`，舊版伺服器也看得懂。舊版伺服器會忽略 `range`，客戶端比對回傳的每日序列頭尾，對不上就提示更新伺服器。
 - 伺服器收到看不懂的請求（完整讀完但 JSON 解析失敗，例如較新的客戶端送來新的請求）時回 `Error`，不中斷連線。2026-11-29 之前的伺服器會直接斷線，所以仍要先升級伺服器。
 - `PricingInput` 欄位對應 ccusage 計價函式的輸入：Claude 的原始模型名稱、快取寫入 5 分鐘／1 小時拆分（ccusage 欄位不公開，從 Debug 輸出讀取，有測試保護）、`speed`、日誌的 `costUSD`；Codex 的含快取輸入總數、service tier 與來源端電腦的預設 tier；Antigravity 的 token（output 含思考 token）。Antigravity 計價先在所有候選名稱（裸名稱、`google/`、`gemini/`、`vertex_ai/`、`openrouter/google/` 前綴）找完全相符的價格，都沒有才模糊比對；ccusage 原本直接模糊比對裸名稱，新的 Gemini 模型會對到其他平台的同名條目（例如 `databricks/…`）。
 - 角色檢查在 `api::allowed`；admin 公鑰只能在伺服器 TUI 管理（`admin_keys::require_agent`）。

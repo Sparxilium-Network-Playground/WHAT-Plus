@@ -39,10 +39,12 @@ pub fn overview(
     records: &[UsageRecord],
     sources: &[Source],
     ctx: &QueryContext,
-    range_days: u32,
+    range: RangePreset,
 ) -> Overview {
     let today = ctx.today();
-    let (since, until) = RangePreset::LastDays(range_days).bounds(today);
+    let (since, until) = range.bounds(today);
+    // 每日圖畫到範圍的最後一天，但不超過今天。
+    let last = until.unwrap_or(today).min(today);
     let in_range = filter_for(sources, since, until).apply(records, &ctx.tz);
     let all_sources = filter_for(sources, None, None);
 
@@ -77,8 +79,8 @@ pub fn overview(
         &summaries,
         Granularity::Daily,
         ctx.week_start,
-        since.unwrap_or(today),
-        today,
+        since.unwrap_or(last).min(last),
+        last,
     );
     let per_source = Source::ALL
         .iter()
@@ -241,7 +243,12 @@ mod tests {
             record(Source::ClaudeCode, "2026-11-09T10:00:00Z", "a", 2.0), // 週一
             record(Source::Codex, "2026-11-12T10:00:00Z", "b", 4.0),
         ];
-        let out = overview(&records, &[], &ctx("2026-11-12T12:00:00Z"), 30);
+        let out = overview(
+            &records,
+            &[],
+            &ctx("2026-11-12T12:00:00Z"),
+            RangePreset::LastDays(30),
+        );
         assert_eq!(out.today.cost_usd, 4.0);
         assert_eq!(out.this_week.cost_usd, 6.0);
         assert_eq!(out.this_month.cost_usd, 6.0);
@@ -253,10 +260,26 @@ mod tests {
             &records,
             &[Source::ClaudeCode],
             &ctx("2026-11-12T12:00:00Z"),
-            30,
+            RangePreset::LastDays(30),
         );
         assert_eq!(claude_only.today.cost_usd, 0.0);
         assert_eq!(claude_only.per_source.len(), 1);
+
+        // 上個月：範圍只含 10 月，每日圖畫到 10/31。
+        let last_month = overview(&records, &[], &ctx("2026-11-12T12:00:00Z"), RangePreset::LastMonth);
+        assert_eq!(last_month.range.cost_usd, 1.0);
+        assert_eq!(last_month.daily_series.len(), 31);
+        assert_eq!(last_month.daily_series.last().unwrap().start, date(2026, 10, 31));
+        assert_eq!(last_month.this_week.cost_usd, 6.0, "今天／本週／本月不受範圍影響");
+
+        // 自訂區間超過今天時只畫到今天。
+        let between = RangePreset::Between {
+            since: date(2026, 11, 10),
+            until: date(2026, 11, 20),
+        };
+        let out = overview(&records, &[], &ctx("2026-11-12T12:00:00Z"), between);
+        assert_eq!(out.daily_series.len(), 3);
+        assert_eq!(out.range.cost_usd, 4.0);
     }
 
     #[test]

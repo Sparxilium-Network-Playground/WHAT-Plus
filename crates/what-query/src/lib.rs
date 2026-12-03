@@ -24,7 +24,10 @@ pub const BLOCK_HISTORY_DAYS: i64 = 180;
 #[serde(tag = "page", rename_all = "snake_case")]
 pub enum AnalysisQuery {
     Overview {
+        /// 舊版客戶端只送天數；`range` 有值時以它為準。
         range_days: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        range: Option<RangePreset>,
     },
     Periods {
         granularity: Granularity,
@@ -39,6 +42,14 @@ pub enum AnalysisQuery {
     Blocks {
         source: Source,
     },
+}
+
+/// 總覽最長可以看幾天（每日圖每天一根長條）。
+pub const MAX_OVERVIEW_DAYS: i64 = 366;
+
+/// 總覽實際使用的範圍。
+pub fn overview_range(range_days: u32, range: Option<RangePreset>) -> RangePreset {
+    range.unwrap_or(RangePreset::LastDays(range_days.clamp(1, MAX_OVERVIEW_DAYS as u32)))
 }
 
 /// 篩選條件；空的清單代表全部。
@@ -122,8 +133,8 @@ pub fn needed_since(query: &AnalysisQuery, ctx: &QueryContext) -> Option<Timesta
         .checked_sub(jiff::Span::new().days(BLOCK_HISTORY_DAYS))
         .ok();
     let date = match query {
-        AnalysisQuery::Overview { range_days } => {
-            let range = RangePreset::LastDays(*range_days).bounds(today).0;
+        AnalysisQuery::Overview { range_days, range } => {
+            let range = overview_range(*range_days, *range).bounds(today).0;
             [
                 range,
                 Some(ctx.week_start_date()),
@@ -151,8 +162,8 @@ pub fn run(
 ) -> AnalysisResult {
     let sources = &filter.sources;
     match query {
-        AnalysisQuery::Overview { range_days } => {
-            let overview = views::overview(records, sources, ctx, (*range_days).clamp(1, 366));
+        AnalysisQuery::Overview { range_days, range } => {
+            let overview = views::overview(records, sources, ctx, overview_range(*range_days, *range));
             // 依 Claude Code、Codex、Antigravity 的順序取第一個進行中的區塊。
             let active = Source::ALL
                 .iter()
@@ -223,7 +234,14 @@ mod tests {
             record(Source::Codex, "2026-11-11T10:00:00Z", "b", 2.0),
         ];
         let queries = [
-            AnalysisQuery::Overview { range_days: 30 },
+            AnalysisQuery::Overview {
+                range_days: 30,
+                range: None,
+            },
+            AnalysisQuery::Overview {
+                range_days: 30,
+                range: Some(RangePreset::LastMonth),
+            },
             AnalysisQuery::Periods {
                 granularity: Granularity::Weekly,
                 range: RangePreset::All,
@@ -250,7 +268,7 @@ mod tests {
             &records,
             &AnalysisFilter::default(),
             &ctx(),
-            &queries[2],
+            &queries[3],
         ) else {
             panic!()
         };
@@ -272,7 +290,13 @@ mod tests {
     #[test]
     fn needed_since_covers_month_and_week() {
         let c = ctx();
-        let since = needed_since(&AnalysisQuery::Overview { range_days: 7 }, &c).unwrap();
+        let since = needed_since(
+            &AnalysisQuery::Overview {
+                range_days: 7,
+                range: None,
+            },
+            &c,
+        ).unwrap();
         assert!(since <= "2026-11-01T00:00:00Z".parse().unwrap());
         assert_eq!(
             needed_since(

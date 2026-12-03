@@ -48,6 +48,8 @@ pub enum RangePreset {
     LastMonth,
     LastMonths(u32),
     All,
+    /// 指定的日期區間（含頭尾）。
+    Between { since: Date, until: Date },
 }
 
 impl RangePreset {
@@ -75,6 +77,15 @@ impl RangePreset {
                 (since, Some(today))
             }
             RangePreset::All => (None, Some(today)),
+            RangePreset::Between { since, until } => (Some(since), Some(until)),
+        }
+    }
+
+    /// 範圍的天數（含頭尾）；不限起點時為 `None`。
+    pub fn days(self, today: Date) -> Option<i64> {
+        match self.bounds(today) {
+            (Some(since), Some(until)) => Some((until - since).get_days() as i64 + 1),
+            _ => None,
         }
     }
 }
@@ -104,5 +115,18 @@ mod tests {
             RangePreset::LastMonth.bounds(date(2026, 1, 5)),
             (Some(date(2025, 12, 1)), Some(date(2025, 12, 31)))
         );
+        let between = RangePreset::Between {
+            since: date(2026, 10, 20),
+            until: date(2026, 11, 2),
+        };
+        assert_eq!(
+            between.bounds(today),
+            (Some(date(2026, 10, 20)), Some(date(2026, 11, 2)))
+        );
+        assert_eq!(between.days(today), Some(14));
+        assert_eq!(RangePreset::LastDays(7).days(today), Some(7));
+        assert_eq!(RangePreset::All.days(today), None);
+        let json = serde_json::to_string(&between).unwrap();
+        assert_eq!(serde_json::from_str::<RangePreset>(&json).unwrap(), between);
     }
 }

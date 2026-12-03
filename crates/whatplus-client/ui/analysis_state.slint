@@ -1,3 +1,6 @@
+import { Date } from "std-widgets.slint";
+export { Date }
+
 // 分析面板（總覽、用量報表、專案、Session、計費區塊）的前後端介面。資料由伺服器計算，Rust 只寫入已格式化好的字串。
 
 export struct StatCard {
@@ -78,6 +81,12 @@ export global OverviewData {
     in property <[PieSlice]> share-families;
     in property <ActiveBlock> active-block;
     in property <string> range-title;
+    in property <string> share-title;
+    // 範圍：快速選擇的選項（最後一個是自訂），以及自訂區間的頭尾。
+    in-out property <int> range-index: 2;
+    in property <[string]> range-options;
+    in-out property <Date> custom-since;
+    in-out property <Date> custom-until;
 }
 
 export global ReportData {

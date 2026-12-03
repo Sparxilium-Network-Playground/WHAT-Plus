@@ -50,7 +50,20 @@ fn validate(query: &AnalysisQuery, filter: &AnalysisFilter) -> Result<(), ApiErr
     let bad = |m: &str| Err(ApiError::User(m.to_string()));
     filter.validate().map_err(ApiError::User)?;
     let range = match query {
-        AnalysisQuery::Overview { range_days } => Some(RangePreset::LastDays(*range_days)),
+        AnalysisQuery::Overview {
+            range_days,
+            range: None,
+        } => Some(RangePreset::LastDays(*range_days)),
+        AnalysisQuery::Overview {
+            range: Some(range), ..
+        } => {
+            // 總覽每天一根長條，範圍要有起點且不能太長。
+            let days = range.days(jiff::Zoned::now().date());
+            if !matches!(days, Some(1..=what_query::MAX_OVERVIEW_DAYS)) {
+                return bad("overview range must be between 1 and 366 days");
+            }
+            Some(*range)
+        }
         AnalysisQuery::Periods { range, .. }
         | AnalysisQuery::Projects { range }
         | AnalysisQuery::Sessions { range } => Some(*range),
@@ -61,6 +74,11 @@ fn validate(query: &AnalysisQuery, filter: &AnalysisFilter) -> Result<(), ApiErr
             if n == 0 || n > MAX_RANGE_COUNT =>
         {
             bad("range must be between 1 and 3660")
+        }
+        Some(RangePreset::Between { since, until })
+            if since > until || (until - since).get_days() >= MAX_RANGE_COUNT as i32 =>
+        {
+            bad("date range must start before it ends and span at most 3660 days")
         }
         _ => Ok(()),
     }

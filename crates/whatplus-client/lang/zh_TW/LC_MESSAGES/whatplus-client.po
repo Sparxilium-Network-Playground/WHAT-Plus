@@ -555,8 +555,11 @@ msgstr "「預覽」與「立即發送」使用上面目前的設定（不必先
 msgid "APP"
 msgstr "應用"
 
-msgid "Cost share — last 30 days"
-msgstr "費用占比 — 最近 30 天"
-
 msgid "By model family"
 msgstr "模型系列"
+
+msgid "Start date"
+msgstr "開始日期"
+
+msgid "End date"
+msgstr "結束日期"

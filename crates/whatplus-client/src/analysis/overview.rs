@@ -1,34 +1,52 @@
 //! 總覽頁：今日／本週／本月／範圍統計、每日費用圖、模型排行、目前計費區塊。
 
 use slint::ComponentHandle;
-use what_query::{ActiveBlock as Active, Overview};
+use what_query::{ActiveBlock as Active, Overview, RangePreset};
 
 use super::common::{Vc, cost_card, model, split_by_source, tooltip};
-use super::{blocks, chart, format, share};
+use super::{blocks, chart, format, overview_range, share};
 use crate::{AppWindow, ModelShare, OverviewData};
 
-/// 總覽的範圍（天）。
-pub const RANGE_DAYS: u32 = 30;
-
-pub fn render(ui: &AppWindow, vc: &Vc, out: &Overview, active: Option<&Active>) {
+/// 畫出總覽。回傳 false 代表伺服器沒有照要求的範圍計算（舊版伺服器）。
+pub fn render(
+    ui: &AppWindow,
+    vc: &Vc,
+    out: &Overview,
+    active: Option<&Active>,
+    range: RangePreset,
+) -> bool {
     let data = ui.global::<OverviewData>();
+    let today = what_core::report::local_date(vc.now, &vc.tz);
+    let honored = overview_range::matches(
+        range,
+        today,
+        out.daily_series.first().map(|d| d.start),
+        out.daily_series.last().map(|d| d.start),
+    );
+    // 舊版伺服器只回傳最近 N 天：標題照實際的資料寫。
+    let shown = if honored {
+        range
+    } else {
+        RangePreset::LastDays(out.daily_series.len().max(1) as u32)
+    };
+    let range_label = overview_range::label(shown, vc);
     data.set_cards(model(vec![
         cost_card(vc.t("Today", "今天"), &out.today, vc),
         cost_card(vc.t("This week", "本週"), &out.this_week, vc),
         cost_card(vc.t("This month", "本月"), &out.this_month, vc),
-        cost_card(
-            vc.t(
-                &format!("Last {RANGE_DAYS} days"),
-                &format!("最近 {RANGE_DAYS} 天"),
-            ),
-            &out.range,
-            vc,
-        ),
+        cost_card(range_label.clone(), &out.range, vc),
     ]));
     data.set_range_title(
         vc.t(
-            &format!("Daily cost — last {RANGE_DAYS} days"),
-            &format!("每日費用 — 最近 {RANGE_DAYS} 天"),
+            &format!("Daily cost — {range_label}"),
+            &format!("每日費用 — {range_label}"),
+        )
+        .into(),
+    );
+    data.set_share_title(
+        vc.t(
+            &format!("Cost share — {range_label}"),
+            &format!("費用占比 — {range_label}"),
         )
         .into(),
     );
@@ -75,4 +93,5 @@ pub fn render(ui: &AppWindow, vc: &Vc, out: &Overview, active: Option<&Active>) 
             .map(|a| blocks::active_block(&a.view, a.source, a.token_limit, vc))
             .unwrap_or_default(),
     );
+    honored
 }

@@ -8,6 +8,7 @@ mod common;
 mod format;
 mod groups;
 mod overview;
+mod overview_range;
 mod reports;
 mod share;
 mod table;
@@ -16,7 +17,7 @@ use std::cell::RefCell;
 
 use slint::{ComponentHandle, Model};
 use what_core::Source;
-use what_query::{AnalysisFilter, AnalysisQuery, AnalysisResult};
+use what_query::{AnalysisFilter, AnalysisQuery, AnalysisResult, RangePreset};
 use whatplus_proto::{Request, Response};
 
 use crate::ctx::Ctx;
@@ -32,6 +33,8 @@ struct State {
     blocks: SortableTable,
     /// 每次查詢加一；較舊的回應（使用者已經換頁或改篩選）直接丟棄。
     seq: u64,
+    /// 最近一次總覽查詢的範圍。
+    overview_range: Option<RangePreset>,
 }
 
 thread_local! {
@@ -47,6 +50,7 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
     let zh = ctx.zh();
     reports::current_range(ui, zh);
     groups::current_range(ui, zh);
+    overview_range::init(ui, zh);
 
     let c = ctx.clone();
     ui.global::<Analysis>().on_load(move || load(&c));
@@ -163,9 +167,11 @@ fn filter(ui: &AppWindow) -> AnalysisFilter {
 
 fn query_for(ui: &AppWindow, page: Page, zh: bool) -> Option<AnalysisQuery> {
     Some(match page {
-        Page::Overview => AnalysisQuery::Overview {
-            range_days: overview::RANGE_DAYS,
-        },
+        Page::Overview => {
+            let range = overview_range::current(ui);
+            with_state(|s| s.overview_range = Some(range));
+            overview_range::query(range)
+        }
         Page::Reports => {
             let (granularity, range) = reports::current_range(ui, zh);
             AnalysisQuery::Periods { granularity, range }
@@ -243,9 +249,11 @@ fn show(ctx: &Ctx, ui: &AppWindow, result: &AnalysisResult, timezone: &str) {
         )
         .into(),
     );
+    let mut stale_server = false;
     with_state(|s| match result {
         AnalysisResult::Overview { overview, active } => {
-            overview::render(ui, &vc, overview, active.as_ref());
+            let range = s.overview_range.unwrap_or(RangePreset::LastDays(30));
+            stale_server = !overview::render(ui, &vc, overview, active.as_ref(), range);
         }
         AnalysisResult::Periods { report } => reports::render(ui, &vc, report, &mut s.report),
         AnalysisResult::Projects {
@@ -257,6 +265,12 @@ fn show(ctx: &Ctx, ui: &AppWindow, result: &AnalysisResult, timezone: &str) {
         }
         AnalysisResult::Blocks { report } => blocks::render(ui, &vc, report, &mut s.blocks),
     });
+    if stale_server {
+        ctx.error(ctx.t(
+            "The server ignored the selected range and returned the last days instead. Update the server to use this range.",
+            "伺服器沒有套用選取的範圍，顯示的是最近幾天的資料。請更新伺服器後再使用這個範圍。",
+        ));
+    }
 }
 
 /// 把目前的表格（含排序）存成 CSV。
@@ -309,6 +323,7 @@ pub fn language_changed(ctx: &Ctx) {
         let zh = ctx.zh();
         reports::current_range(&ui, zh);
         groups::current_range(&ui, zh);
+        overview_range::set_labels(&ui, zh);
         let machines: Vec<String> = ui
             .global::<Analysis>()
             .get_machine_options()

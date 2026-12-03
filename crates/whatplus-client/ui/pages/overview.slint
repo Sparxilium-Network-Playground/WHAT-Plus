@@ -1,10 +1,11 @@
-// 分析 › 總覽：今日／本週／本月／最近 30 天、每日費用圖、模型排行、費用占比、目前計費區塊。
+// 分析 › 總覽：今日／本週／本月／所選範圍、每日費用圖、模型排行、費用占比、目前計費區塊。
 import { ComboBox, ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Analysis, OverviewData } from "../analysis_state.slint";
 import { Panel } from "../widgets/common.slint";
 import { BarChart } from "../widgets/bar_chart.slint";
 import { PieChart } from "../widgets/pie_chart.slint";
+import { RangeBar } from "../widgets/range_bar.slint";
 import { AnalysisHeader, AnalysisNote, ActiveBlockCard, StatRow, UsageBar } from "../widgets/analysis.slint";
 
 export component OverviewPage inherits VerticalLayout {
@@ -12,6 +13,7 @@ export component OverviewPage inherits VerticalLayout {
     padding: Theme.page-padding;
     spacing: Theme.gap + 4px;
     AnalysisHeader { title: @tr("Overview"); }
+    RangeBar { }
     ScrollView {
         vertical-stretch: 1;
         VerticalLayout {
@@ -98,7 +100,7 @@ export component OverviewPage inherits VerticalLayout {
                     HorizontalLayout {
                         spacing: 8px;
                         Text {
-                            text: @tr("Cost share — last 30 days");
+                            text: OverviewData.share-title;
                             color: Theme.text;
                             font-weight: 600;
                             vertical-alignment: center;
