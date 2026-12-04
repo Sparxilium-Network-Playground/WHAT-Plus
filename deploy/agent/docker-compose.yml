@@ -10,7 +10,7 @@
 # Admin TUI:  docker compose exec agent whatplus-agent admin
 services:
   agent:
-    image: whatplus-agent:0.2.6
+    image: whatplus-agent:0.2.7
     build:
       context: ../..
       target: agent
