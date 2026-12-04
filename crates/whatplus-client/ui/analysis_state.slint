@@ -55,6 +55,18 @@ export struct ActiveBlock {
     models: string,
 }
 
+// 今日用量列（每個分析頁的頁首下方）。各來源字串為空代表今天沒有用量或已被篩掉。
+export struct TodayUsage {
+    present: bool,
+    cost: string,
+    tokens: string,
+    requests: string,
+    claude: string,
+    codex: string,
+    antigravity: string,
+    top-model: string,
+}
+
 // 分析頁共用：來源與機器篩選、載入狀態。
 export global Analysis {
     in-out property <bool> claude: true;
@@ -66,6 +78,8 @@ export global Analysis {
     in property <bool> loading;
     // 頁尾說明：伺服器時區、更新時間。
     in property <string> note;
+    // 今日用量：跟著目前的來源與機器篩選。
+    in property <TodayUsage> today;
     // 開啟頁面或變更篩選時重新查詢目前的頁面。
     callback load();
 }

@@ -5,6 +5,7 @@ import { Analysis, BlocksData } from "../analysis_state.slint";
 import { Panel } from "../widgets/common.slint";
 import { BarChart } from "../widgets/bar_chart.slint";
 import { AnalysisHeader, AnalysisNote, ActiveBlockCard, ExportButton, Segmented } from "../widgets/analysis.slint";
+import { TodayBar } from "../widgets/today_bar.slint";
 
 export component BlocksPage inherits VerticalLayout {
     init => { Analysis.load(); }
@@ -14,6 +15,7 @@ export component BlocksPage inherits VerticalLayout {
         title: @tr("Billing blocks");
         show-sources: false;
     }
+    TodayBar { }
     HorizontalLayout {
         spacing: 10px;
         Segmented {

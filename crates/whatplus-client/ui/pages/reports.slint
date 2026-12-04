@@ -5,12 +5,14 @@ import { Analysis, ReportData } from "../analysis_state.slint";
 import { Panel } from "../widgets/common.slint";
 import { BarChart } from "../widgets/bar_chart.slint";
 import { AnalysisHeader, AnalysisNote, ExportButton, Segmented, StatRow } from "../widgets/analysis.slint";
+import { TodayBar } from "../widgets/today_bar.slint";
 
 export component ReportsPage inherits VerticalLayout {
     init => { Analysis.load(); }
     padding: Theme.page-padding;
     spacing: Theme.gap + 4px;
     AnalysisHeader { title: @tr("Usage reports"); }
+    TodayBar { }
     HorizontalLayout {
         spacing: 10px;
         Segmented {

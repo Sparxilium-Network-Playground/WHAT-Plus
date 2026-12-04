@@ -7,12 +7,14 @@ import { BarChart } from "../widgets/bar_chart.slint";
 import { PieChart } from "../widgets/pie_chart.slint";
 import { RangeBar } from "../widgets/range_bar.slint";
 import { AnalysisHeader, AnalysisNote, ActiveBlockCard, StatRow, UsageBar } from "../widgets/analysis.slint";
+import { TodayBar } from "../widgets/today_bar.slint";
 
 export component OverviewPage inherits VerticalLayout {
     init => { Analysis.load(); }
     padding: Theme.page-padding;
     spacing: Theme.gap + 4px;
     AnalysisHeader { title: @tr("Overview"); }
+    TodayBar { }
     RangeBar { }
     ScrollView {
         vertical-stretch: 1;

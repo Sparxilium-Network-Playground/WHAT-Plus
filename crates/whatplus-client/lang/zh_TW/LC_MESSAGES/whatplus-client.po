@@ -563,3 +563,9 @@ msgstr "開始日期"
 
 msgid "End date"
 msgstr "結束日期"
+
+msgid "Today's usage"
+msgstr "今日用量"
+
+msgid "No usage yet today"
+msgstr "今天還沒有用量"
