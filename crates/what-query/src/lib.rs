@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use what_core::{Granularity, GroupSummary, Source, UsageRecord, blocks::DEFAULT_BLOCK_HOURS};
 
 pub use range::{QueryContext, RangePreset};
-pub use views::{BlockView, BlocksReport, Overview, PeriodReport};
+pub use views::{BlockView, BlocksReport, HourPeriod, HourlyReport, Overview, PeriodReport};
 
 /// Session 列表最多回傳的筆數（最近活動的在前），避免回應過大。
 pub const MAX_SESSIONS: usize = 5000;
@@ -33,6 +33,10 @@ pub enum AnalysisQuery {
         granularity: Granularity,
         range: RangePreset,
     },
+    /// 每小時報表（2026-12-06 加入），最長 [`MAX_HOURLY_DAYS`] 天。
+    Hours {
+        range: RangePreset,
+    },
     Projects {
         range: RangePreset,
     },
@@ -46,6 +50,9 @@ pub enum AnalysisQuery {
 
 /// 總覽最長可以看幾天（每日圖每天一根長條）。
 pub const MAX_OVERVIEW_DAYS: i64 = 366;
+
+/// 每小時報表最長可以看幾天。
+pub const MAX_HOURLY_DAYS: i64 = 31;
 
 /// 總覽實際使用的範圍。
 pub fn overview_range(range_days: u32, range: Option<RangePreset>) -> RangePreset {
@@ -111,6 +118,9 @@ pub enum AnalysisResult {
     Periods {
         report: PeriodReport,
     },
+    Hours {
+        report: HourlyReport,
+    },
     Projects {
         projects: Vec<GroupSummary>,
         /// 與 `projects` 同順序，各專案的 Session 數。
@@ -146,6 +156,7 @@ pub fn needed_since(query: &AnalysisQuery, ctx: &QueryContext) -> Option<Timesta
             .min()
         }
         AnalysisQuery::Periods { range, .. }
+        | AnalysisQuery::Hours { range }
         | AnalysisQuery::Projects { range }
         | AnalysisQuery::Sessions { range } => range.bounds(today).0,
         AnalysisQuery::Blocks { .. } => history,
@@ -183,6 +194,9 @@ pub fn run(
         }
         AnalysisQuery::Periods { granularity, range } => AnalysisResult::Periods {
             report: views::period_report(records, sources, ctx, *granularity, *range),
+        },
+        AnalysisQuery::Hours { range } => AnalysisResult::Hours {
+            report: views::hourly_report(records, sources, ctx, *range),
         },
         AnalysisQuery::Projects { range } => {
             let projects = views::projects(records, sources, ctx, *range);
@@ -254,6 +268,9 @@ mod tests {
             },
             AnalysisQuery::Blocks {
                 source: Source::ClaudeCode,
+            },
+            AnalysisQuery::Hours {
+                range: RangePreset::LastDays(3),
             },
         ];
         for q in &queries {

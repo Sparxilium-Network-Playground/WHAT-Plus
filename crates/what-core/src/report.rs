@@ -138,26 +138,52 @@ pub fn summarize_periods<'a>(
 }
 
 /// `date` 當天（當地時間）每小時一筆，共 24 筆，沒有用量的小時為 0。
-/// 日光節約時間切換的那天依當地時鐘的小時分組。
 pub fn hourly_series<'a>(
     records: impl IntoIterator<Item = &'a UsageRecord>,
     tz: &TimeZone,
     date: Date,
 ) -> Vec<HourSummary> {
-    let mut buckets: [Bucket; 24] = Default::default();
+    summarize_hours(records, tz, date, date)
+        .into_iter()
+        .map(|(_, hour)| hour)
+        .collect()
+}
+
+/// `from..=to` 每天每小時一筆（當地時間，由舊到新），沒有用量的小時為 0。
+/// 日光節約時間切換的那天依當地時鐘的小時分組。最多 400 天，超過的部分忽略。
+pub fn summarize_hours<'a>(
+    records: impl IntoIterator<Item = &'a UsageRecord>,
+    tz: &TimeZone,
+    from: Date,
+    to: Date,
+) -> Vec<(Date, HourSummary)> {
+    let mut days = Vec::new();
+    let mut cursor = from;
+    while cursor <= to && days.len() < 400 {
+        days.push(cursor);
+        let Ok(next) = cursor.tomorrow() else { break };
+        cursor = next;
+    }
+    let mut buckets: Vec<[Bucket; 24]> = days.iter().map(|_| Default::default()).collect();
     for record in records {
         let local = record.timestamp.to_zoned(tz.clone());
-        if local.date() == date {
-            buckets[local.hour() as usize].add(record);
+        if let Ok(i) = days.binary_search(&local.date()) {
+            buckets[i][local.hour() as usize].add(record);
         }
     }
-    buckets
-        .into_iter()
-        .enumerate()
-        .map(|(hour, bucket)| HourSummary {
-            hour: hour as u8,
-            totals: bucket.totals,
-            models: bucket.sorted_models(),
+    days.into_iter()
+        .zip(buckets)
+        .flat_map(|(date, day)| {
+            day.into_iter().enumerate().map(move |(hour, bucket)| {
+                (
+                    date,
+                    HourSummary {
+                        hour: hour as u8,
+                        totals: bucket.totals,
+                        models: bucket.sorted_models(),
+                    },
+                )
+            })
         })
         .collect()
 }
@@ -305,6 +331,11 @@ mod tests {
         assert_eq!(out[9].models[0].model, "b");
         assert_eq!(out[23].totals.cost_usd, 4.0);
         assert_eq!(out.iter().map(|h| h.totals.cost_usd).sum::<f64>(), 7.0);
+
+        let two_days = summarize_hours(&records, &taipei, date(2026, 12, 6), date(2026, 12, 7));
+        assert_eq!(two_days.len(), 48);
+        assert_eq!(two_days[24].0, date(2026, 12, 7));
+        assert_eq!(two_days[24].1.totals.cost_usd, 8.0);
     }
 
     #[test]

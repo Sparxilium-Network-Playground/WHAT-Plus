@@ -1,4 +1,4 @@
-// 分析 › 用量報表：日／週／月、範圍、費用或 token 圖表、可排序表格。
+// 分析 › 用量報表：每小時／日／週／月、範圍、費用或 token 圖表、可排序表格。
 import { ComboBox, StandardTableView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Analysis, ReportData } from "../analysis_state.slint";
@@ -14,7 +14,7 @@ export component ReportsPage inherits VerticalLayout {
     HorizontalLayout {
         spacing: 10px;
         Segmented {
-            options: [@tr("Daily"), @tr("Weekly"), @tr("Monthly")];
+            options: [@tr("Hourly"), @tr("Daily"), @tr("Weekly"), @tr("Monthly")];
             current-index <=> ReportData.granularity;
             selected => {
                 ReportData.granularity-changed();

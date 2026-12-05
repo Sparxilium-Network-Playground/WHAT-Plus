@@ -90,8 +90,8 @@ export global OverviewData {
 }
 
 export global ReportData {
-    // 0 = 日、1 = 週、2 = 月
-    in-out property <int> granularity: 0;
+    // 0 = 每小時、1 = 日、2 = 週、3 = 月
+    in-out property <int> granularity: 1;
     in-out property <int> range-index: 1;
     in property <[string]> range-options;
     // 0 = 費用、1 = Token

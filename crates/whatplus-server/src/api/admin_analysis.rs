@@ -1,4 +1,4 @@
-//! 管理客戶端：用量分析（總覽、期間報表、專案、Session、計費區塊）。
+//! 管理客戶端：用量分析（總覽、期間報表、每小時報表、專案、Session、計費區塊）。
 
 use jiff::Timestamp;
 use jiff::civil::Weekday;
@@ -61,6 +61,14 @@ fn validate(query: &AnalysisQuery, filter: &AnalysisFilter) -> Result<(), ApiErr
             let days = range.days(jiff::Zoned::now().date());
             if !matches!(days, Some(1..=what_query::MAX_OVERVIEW_DAYS)) {
                 return bad("overview range must be between 1 and 366 days");
+            }
+            Some(*range)
+        }
+        AnalysisQuery::Hours { range } => {
+            // 每天 24 根長條，範圍要有起點且不能太長。
+            let days = range.days(jiff::Zoned::now().date());
+            if !matches!(days, Some(1..=what_query::MAX_HOURLY_DAYS)) {
+                return bad("hourly range must be between 1 and 31 days");
             }
             Some(*range)
         }

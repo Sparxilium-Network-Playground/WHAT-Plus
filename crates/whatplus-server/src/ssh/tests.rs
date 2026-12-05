@@ -351,6 +351,24 @@ async fn tofu_roles_and_upload() {
     assert!(admin.request(between("2026-01-01", "2026-01-31")).await.is_ok());
     assert!(admin.request(between("2026-01-31", "2026-01-01")).await.is_err());
     assert!(admin.request(between("2024-01-01", "2026-01-01")).await.is_err());
+    // 每小時報表最長 31 天。
+    let hours = |range| Request::Analyze {
+        query: what_query::AnalysisQuery::Hours { range },
+        filter: what_query::AnalysisFilter::default(),
+    };
+    let Response::Analysis { result, .. } = admin
+        .request(hours(what_query::RangePreset::LastDays(3)))
+        .await
+        .unwrap()
+    else {
+        panic!()
+    };
+    match *result {
+        what_query::AnalysisResult::Hours { report } => assert_eq!(report.series.len(), 72),
+        other => panic!("{other:?}"),
+    }
+    assert!(admin.request(hours(what_query::RangePreset::LastDays(32))).await.is_err());
+    assert!(admin.request(hours(what_query::RangePreset::All)).await.is_err());
 
     // 搜尋價格表；過長的關鍵字被拒絕。
     let Response::PriceList { models, total } = admin

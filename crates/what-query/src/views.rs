@@ -147,6 +147,61 @@ pub fn period_report(
     }
 }
 
+// ───────────────────────────── 每小時報表 ─────────────────────────────
+
+/// 某一天的某一小時（伺服器時區）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HourPeriod {
+    pub date: Date,
+    pub hour: u8,
+    pub totals: UsageTotals,
+    /// 依成本由高到低排序。
+    pub models: Vec<ModelUsage>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HourlyReport {
+    /// 有用量的小時，由新到舊（表格用）。
+    pub rows: Vec<HourPeriod>,
+    /// 範圍內每天 24 小時的連續序列，由舊到新（圖表用）；結束日超過今天時只到今天。
+    pub series: Vec<HourPeriod>,
+    pub totals: UsageTotals,
+}
+
+pub fn hourly_report(
+    records: &[UsageRecord],
+    sources: &[Source],
+    ctx: &QueryContext,
+    range: RangePreset,
+) -> HourlyReport {
+    let today = ctx.today();
+    let (since, until) = range.bounds(today);
+    let last = until.unwrap_or(today).min(today);
+    let first = since.unwrap_or(last).min(last);
+    let kept = filter_for(sources, Some(first), Some(last)).apply(records, &ctx.tz);
+    let series: Vec<HourPeriod> =
+        report::summarize_hours(kept.iter().copied(), &ctx.tz, first, last)
+            .into_iter()
+            .map(|(date, h)| HourPeriod {
+                date,
+                hour: h.hour,
+                totals: h.totals,
+                models: h.models,
+            })
+            .collect();
+    let rows = series
+        .iter()
+        .rev()
+        .filter(|h| h.totals.requests > 0)
+        .cloned()
+        .collect();
+    HourlyReport {
+        rows,
+        series,
+        totals: UsageTotals::from_records(kept.iter().copied()),
+    }
+}
+
 // ───────────────────────────── Session／專案 ─────────────────────────────
 
 /// Session 彙總，最近活動的在前。
@@ -239,6 +294,27 @@ mod tests {
             week_start: Weekday::Monday,
             now: now.parse().unwrap(),
         }
+    }
+
+    #[test]
+    fn hourly_report_rows_and_series() {
+        let records = vec![
+            record(Source::ClaudeCode, "2026-11-10T05:00:00Z", "a", 9.0),
+            record(Source::ClaudeCode, "2026-11-11T23:00:00Z", "a", 1.0),
+            record(Source::Codex, "2026-11-12T03:15:00Z", "b", 2.0),
+            record(Source::Codex, "2026-11-12T03:45:00Z", "b", 4.0),
+        ];
+        let now = ctx("2026-11-12T12:00:00Z");
+        let out = hourly_report(&records, &[Source::Codex], &now, RangePreset::LastDays(1));
+        assert_eq!(out.series.len(), 24);
+        assert_eq!(out.rows.len(), 1);
+        assert_eq!((out.rows[0].hour, out.rows[0].totals.cost_usd), (3, 6.0));
+        let two = hourly_report(&records, &[], &now, RangePreset::LastDays(2));
+        assert_eq!(two.series.len(), 48);
+        assert_eq!(two.totals.cost_usd, 7.0);
+        // 由新到舊
+        assert_eq!(two.rows[0].date, date(2026, 11, 12));
+        assert_eq!((two.rows[1].date, two.rows[1].hour), (date(2026, 11, 11), 23));
     }
 
     #[test]

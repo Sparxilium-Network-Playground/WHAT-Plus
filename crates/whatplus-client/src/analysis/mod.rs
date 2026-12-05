@@ -48,7 +48,7 @@ fn with_state<R>(f: impl FnOnce(&mut State) -> R) -> R {
 pub fn init(ctx: &Ctx, ui: &AppWindow) {
     set_machine_options(ctx, ui, &[]);
     let zh = ctx.zh();
-    reports::current_range(ui, zh);
+    reports::current_query(ui, zh);
     groups::current_range(ui, zh);
     overview_range::init(ui, zh);
 
@@ -60,7 +60,7 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
     report.on_granularity_changed(move || {
         if let Some(ui) = w.upgrade() {
             let d = ui.global::<ReportData>();
-            d.set_range_index(reports::default_range_index(reports::granularity(
+            d.set_range_index(reports::default_range_index(reports::grain(
                 d.get_granularity(),
             )));
         }
@@ -172,10 +172,7 @@ fn query_for(ui: &AppWindow, page: Page, zh: bool) -> Option<AnalysisQuery> {
             with_state(|s| s.overview_range = Some(range));
             overview_range::query(range)
         }
-        Page::Reports => {
-            let (granularity, range) = reports::current_range(ui, zh);
-            AnalysisQuery::Periods { granularity, range }
-        }
+        Page::Reports => reports::current_query(ui, zh),
         Page::Projects => AnalysisQuery::Projects {
             range: groups::current_range(ui, zh),
         },
@@ -256,6 +253,9 @@ fn show(ctx: &Ctx, ui: &AppWindow, result: &AnalysisResult, timezone: &str) {
             stale_server = !overview::render(ui, &vc, overview, active.as_ref(), range);
         }
         AnalysisResult::Periods { report } => reports::render(ui, &vc, report, &mut s.report),
+        AnalysisResult::Hours { report } => {
+            reports::render_hourly(ui, &vc, report, &mut s.report);
+        }
         AnalysisResult::Projects {
             projects,
             session_counts,
@@ -321,7 +321,7 @@ fn export(
 pub fn language_changed(ctx: &Ctx) {
     if let Some(ui) = ctx.ui.upgrade() {
         let zh = ctx.zh();
-        reports::current_range(&ui, zh);
+        reports::current_query(&ui, zh);
         groups::current_range(&ui, zh);
         overview_range::set_labels(&ui, zh);
         let machines: Vec<String> = ui
