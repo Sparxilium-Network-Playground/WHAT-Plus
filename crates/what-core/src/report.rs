@@ -39,6 +39,16 @@ pub struct PeriodSummary {
     pub pricing_missing: bool,
 }
 
+/// 一天之中某一小時（當地時間）的彙總。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HourSummary {
+    /// 0..=23
+    pub hour: u8,
+    pub totals: UsageTotals,
+    /// 依成本由高到低排序。
+    pub models: Vec<ModelUsage>,
+}
+
 /// 把日期對齊到所屬期間的第一天。
 pub fn period_start(date: Date, granularity: Granularity, week_start: Weekday) -> Date {
     match granularity {
@@ -122,6 +132,31 @@ pub fn summarize_periods<'a>(
             start,
             totals: bucket.totals,
             pricing_missing: bucket.pricing_missing,
+            models: bucket.sorted_models(),
+        })
+        .collect()
+}
+
+/// `date` 當天（當地時間）每小時一筆，共 24 筆，沒有用量的小時為 0。
+/// 日光節約時間切換的那天依當地時鐘的小時分組。
+pub fn hourly_series<'a>(
+    records: impl IntoIterator<Item = &'a UsageRecord>,
+    tz: &TimeZone,
+    date: Date,
+) -> Vec<HourSummary> {
+    let mut buckets: [Bucket; 24] = Default::default();
+    for record in records {
+        let local = record.timestamp.to_zoned(tz.clone());
+        if local.date() == date {
+            buckets[local.hour() as usize].add(record);
+        }
+    }
+    buckets
+        .into_iter()
+        .enumerate()
+        .map(|(hour, bucket)| HourSummary {
+            hour: hour as u8,
+            totals: bucket.totals,
             models: bucket.sorted_models(),
         })
         .collect()
@@ -251,6 +286,26 @@ mod tests {
     use super::*;
     use crate::test_support::record;
     use jiff::civil::date;
+
+    #[test]
+    fn hourly_series_uses_local_hours_of_one_day() {
+        let taipei = TimeZone::get("Asia/Taipei").unwrap();
+        let records = vec![
+            // 台北 12/06 09:30
+            record(Source::ClaudeCode, "2026-12-06T01:30:00Z", "a", 1.0),
+            record(Source::Codex, "2026-12-06T01:59:00Z", "b", 2.0),
+            // 台北 12/06 23:10
+            record(Source::ClaudeCode, "2026-12-06T15:10:00Z", "a", 4.0),
+            // 台北 12/07 00:10，不算
+            record(Source::ClaudeCode, "2026-12-06T16:10:00Z", "a", 8.0),
+        ];
+        let out = hourly_series(&records, &taipei, date(2026, 12, 6));
+        assert_eq!(out.len(), 24);
+        assert_eq!(out[9].totals.cost_usd, 3.0);
+        assert_eq!(out[9].models[0].model, "b");
+        assert_eq!(out[23].totals.cost_usd, 4.0);
+        assert_eq!(out.iter().map(|h| h.totals.cost_usd).sum::<f64>(), 7.0);
+    }
 
     #[test]
     fn weekly_period_respects_week_start() {

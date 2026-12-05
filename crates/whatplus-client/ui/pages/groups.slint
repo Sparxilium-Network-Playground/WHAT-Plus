@@ -3,7 +3,6 @@ import { ComboBox, StandardTableView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Analysis, GroupData } from "../analysis_state.slint";
 import { AnalysisHeader, AnalysisNote, ExportButton } from "../widgets/analysis.slint";
-import { TodayBar } from "../widgets/today_bar.slint";
 
 component GroupToolbar inherits HorizontalLayout {
     in property <string> summary;
@@ -33,7 +32,6 @@ export component ProjectsPage inherits VerticalLayout {
     padding: Theme.page-padding;
     spacing: Theme.gap + 4px;
     AnalysisHeader { title: @tr("Projects"); }
-    TodayBar { }
     GroupToolbar {
         summary: GroupData.project-summary;
         export => { GroupData.export-projects(); }
@@ -61,7 +59,6 @@ export component SessionsPage inherits VerticalLayout {
     padding: Theme.page-padding;
     spacing: Theme.gap + 4px;
     AnalysisHeader { title: @tr("Sessions"); }
-    TodayBar { }
     GroupToolbar {
         summary: GroupData.session-summary;
         export => { GroupData.export-sessions(); }

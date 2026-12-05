@@ -11,7 +11,7 @@ pub use model::{Source, TokenCounts, UsageRecord, UsageTotals};
 pub use pricing_input::{
     AntigravityPricingInput, ClaudePricingInput, CodexPricingInput, PricingInput,
 };
-pub use report::{Granularity, GroupSummary, ModelUsage, PeriodSummary};
+pub use report::{Granularity, GroupSummary, HourSummary, ModelUsage, PeriodSummary};
 
 /// 測試用的紀錄建構函式，供本 crate 與下游 crate 的測試使用。
 #[doc(hidden)]

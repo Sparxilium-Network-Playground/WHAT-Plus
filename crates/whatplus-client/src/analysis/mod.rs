@@ -12,7 +12,6 @@ mod overview_range;
 mod reports;
 mod share;
 mod table;
-mod today;
 
 use std::cell::RefCell;
 
@@ -22,9 +21,7 @@ use what_query::{AnalysisFilter, AnalysisQuery, AnalysisResult, RangePreset};
 use whatplus_proto::{Request, Response};
 
 use crate::ctx::Ctx;
-use crate::{
-    Analysis, AppWindow, BlocksData, GroupData, Nav, Page, ReportData, StatusBar, TodayUsage,
-};
+use crate::{Analysis, AppWindow, BlocksData, GroupData, Nav, Page, ReportData, StatusBar};
 use common::{Vc, strings};
 use table::SortableTable;
 
@@ -36,8 +33,6 @@ struct State {
     blocks: SortableTable,
     /// 每次查詢加一；較舊的回應（使用者已經換頁或改篩選）直接丟棄。
     seq: u64,
-    /// 今日用量列的查詢編號（與頁面查詢分開計）。
-    today_seq: u64,
     /// 最近一次總覽查詢的範圍。
     overview_range: Option<RangePreset>,
 }
@@ -206,7 +201,6 @@ pub fn load(ctx: &Ctx) {
         return;
     };
     let filter = filter(&ui);
-    load_today(ctx, filter.clone());
     let seq = with_state(|s| {
         s.seq += 1;
         s.seq
@@ -241,45 +235,12 @@ pub fn load(ctx: &Ctx) {
     });
 }
 
-fn view_context(ctx: &Ctx, timezone: &str) -> Vc {
-    Vc {
+fn show(ctx: &Ctx, ui: &AppWindow, result: &AnalysisResult, timezone: &str) {
+    let vc = Vc {
         zh: ctx.zh(),
         tz: jiff::tz::TimeZone::get(timezone).unwrap_or(jiff::tz::TimeZone::UTC),
         now: jiff::Timestamp::now(),
-    }
-}
-
-/// 今日用量列：和頁面一樣的篩選，另外查詢。失敗時只清空這一列，不另外顯示錯誤（頁面查詢會報）。
-fn load_today(ctx: &Ctx, filter: AnalysisFilter) {
-    let seq = with_state(|s| {
-        s.today_seq += 1;
-        s.today_seq
-    });
-    let request = Request::Analyze {
-        query: today::query(),
-        filter,
     };
-    ctx.call_result(request, move |ctx, ui, result| {
-        if with_state(|s| s.today_seq) != seq {
-            return;
-        }
-        let usage = match result {
-            Ok(Response::Analysis {
-                result, timezone, ..
-            }) => match *result {
-                AnalysisResult::Overview { overview, .. } => {
-                    today::to_ui(&overview, &view_context(ctx, &timezone))
-                }
-                _ => TodayUsage::default(),
-            },
-            _ => TodayUsage::default(),
-        };
-        ui.global::<Analysis>().set_today(usage);
-    });
-}
-
-fn show(ctx: &Ctx, ui: &AppWindow, result: &AnalysisResult, timezone: &str) {
-    let vc = view_context(ctx, timezone);
     let updated = format::local(vc.now, &vc.tz, "%H:%M:%S");
     ui.global::<Analysis>().set_note(
         vc.t(
@@ -306,8 +267,8 @@ fn show(ctx: &Ctx, ui: &AppWindow, result: &AnalysisResult, timezone: &str) {
     });
     if stale_server {
         ctx.error(ctx.t(
-            "The server ignored the selected range and returned the last days instead. Update the server to use this range.",
-            "伺服器沒有套用選取的範圍，顯示的是最近幾天的資料。請更新伺服器後再使用這個範圍。",
+            "The server is older and did not apply the selected range or the hourly chart. Update the server to use this range.",
+            "伺服器版本較舊，沒有套用選取的範圍或每小時圖表。請更新伺服器後再使用這個範圍。",
         ));
     }
 }

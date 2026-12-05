@@ -3,7 +3,7 @@
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use what_core::{
-    Granularity, GroupSummary, ModelUsage, PeriodSummary, RecordFilter, Source, UsageRecord,
+    Granularity, GroupSummary, HourSummary, ModelUsage, PeriodSummary, RecordFilter, Source, UsageRecord,
     UsageTotals,
     blocks::{self, BurnRate, Projection, SessionBlock},
     report,
@@ -33,6 +33,9 @@ pub struct Overview {
     pub models: Vec<ModelUsage>,
     /// 範圍內各來源。
     pub per_source: Vec<(Source, UsageTotals)>,
+    /// 範圍只有一天時，那一天每小時的序列（24 筆）；其他範圍為空。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hourly_series: Vec<HourSummary>,
 }
 
 pub fn overview(
@@ -75,13 +78,14 @@ pub fn overview(
         &ctx.tz,
         ctx.week_start,
     );
-    let daily_series = report::continuous_series(
-        &summaries,
-        Granularity::Daily,
-        ctx.week_start,
-        since.unwrap_or(last).min(last),
-        last,
-    );
+    let first = since.unwrap_or(last).min(last);
+    let daily_series =
+        report::continuous_series(&summaries, Granularity::Daily, ctx.week_start, first, last);
+    let hourly_series = if first == last {
+        report::hourly_series(in_range.iter().copied(), &ctx.tz, last)
+    } else {
+        Vec::new()
+    };
     let per_source = Source::ALL
         .iter()
         .filter(|s| sources.is_empty() || sources.contains(s))
@@ -100,6 +104,7 @@ pub fn overview(
         daily_series,
         models: report::summarize_models(in_range.iter().copied()),
         per_source,
+        hourly_series,
     }
 }
 
@@ -234,6 +239,29 @@ mod tests {
             week_start: Weekday::Monday,
             now: now.parse().unwrap(),
         }
+    }
+
+    #[test]
+    fn single_day_overview_has_hourly_series() {
+        let records = vec![
+            record(Source::ClaudeCode, "2026-11-11T23:00:00Z", "a", 1.0),
+            record(Source::ClaudeCode, "2026-11-12T03:15:00Z", "a", 2.0),
+            record(Source::Codex, "2026-11-12T10:40:00Z", "b", 4.0),
+        ];
+        let now = ctx("2026-11-12T12:00:00Z");
+        let today = overview(&records, &[], &now, RangePreset::LastDays(1));
+        assert_eq!(today.hourly_series.len(), 24);
+        assert_eq!(today.hourly_series[3].totals.cost_usd, 2.0);
+        assert_eq!(today.hourly_series[10].totals.cost_usd, 4.0);
+        assert_eq!(today.range.cost_usd, 6.0);
+        let yesterday = RangePreset::Between {
+            since: date(2026, 11, 11),
+            until: date(2026, 11, 11),
+        };
+        let out = overview(&records, &[], &now, yesterday);
+        assert_eq!(out.hourly_series[23].totals.cost_usd, 1.0);
+        let week = overview(&records, &[], &now, RangePreset::LastDays(7));
+        assert!(week.hourly_series.is_empty());
     }
 
     #[test]

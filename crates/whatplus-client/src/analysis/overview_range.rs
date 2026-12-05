@@ -1,18 +1,21 @@
-//! 總覽的範圍：快速選擇（7／14／30／90 天、本月、上個月）或自訂日期區間。
+//! 總覽的範圍：快速選擇（今天、7／14／30／90 天、本月、上個月）或自訂日期區間。
+//! 範圍只有一天（今天或自訂同一天）時，圖表改成每小時。
 
 use jiff::civil::Date;
 use slint::ComponentHandle;
 use what_query::{AnalysisQuery, MAX_OVERVIEW_DAYS, RangePreset};
 
 use super::common::{Vc, strings};
+use super::format;
 use crate::{AppWindow, OverviewData};
 
 /// 預設選「最近 30 天」。
-pub const DEFAULT_INDEX: usize = 2;
+pub const DEFAULT_INDEX: usize = 3;
 
 /// (英文, 中文, 範圍)；最後一個 `None` 是自訂區間。
-fn options() -> [(&'static str, &'static str, Option<RangePreset>); 7] {
+fn options() -> [(&'static str, &'static str, Option<RangePreset>); 8] {
     [
+        ("Today", "今天", Some(RangePreset::LastDays(1))),
         ("7 days", "7 天", Some(RangePreset::LastDays(7))),
         ("14 days", "14 天", Some(RangePreset::LastDays(14))),
         ("30 days", "30 天", Some(RangePreset::LastDays(30))),
@@ -91,6 +94,7 @@ pub fn query(range: RangePreset) -> AnalysisQuery {
 /// 卡片與圖表標題用的範圍名稱。
 pub fn label(range: RangePreset, vc: &Vc) -> String {
     match range {
+        RangePreset::LastDays(1) => vc.t("Today", "今天"),
         RangePreset::LastDays(n) => vc.t(&format!("Last {n} days"), &format!("最近 {n} 天")),
         RangePreset::ThisMonth => vc.t("This month", "本月"),
         RangePreset::LastMonth => vc.t("Last month", "上個月"),
@@ -98,6 +102,9 @@ pub fn label(range: RangePreset, vc: &Vc) -> String {
             vc.t(&format!("Last {n} months"), &format!("最近 {n} 個月"))
         }
         RangePreset::All => vc.t("All time", "全部"),
+        RangePreset::Between { since, until } if since == until => {
+            format::date_long(since, vc.zh)
+        }
         RangePreset::Between { since, until } => {
             let fmt = |d: Date| {
                 if since.year() == until.year() {
@@ -109,6 +116,13 @@ pub fn label(range: RangePreset, vc: &Vc) -> String {
             format!("{} – {}", fmt(since), fmt(until))
         }
     }
+}
+
+/// 範圍（截到今天為止）是否只有一天；這時圖表改成每小時。
+pub fn single_day(range: RangePreset, today: Date) -> bool {
+    let (since, until) = range.bounds(today);
+    let end = until.unwrap_or(today).min(today);
+    since.unwrap_or(end).min(end) == end
 }
 
 /// 伺服器回傳的每日序列是否涵蓋要求的範圍；舊版伺服器會忽略 `range`，只回傳最近 N 天。
@@ -192,6 +206,25 @@ mod tests {
         };
         assert_eq!(label(between, &vc), "11/05 – 12/04");
         assert_eq!(label(RangePreset::LastDays(7), &vc), "最近 7 天");
+        assert_eq!(label(RangePreset::LastDays(1), &vc), "今天");
+        let today = date(2026, 12, 6);
+        assert!(single_day(RangePreset::LastDays(1), today));
+        assert!(single_day(
+            RangePreset::Between {
+                since: date(2026, 12, 3),
+                until: date(2026, 12, 3)
+            },
+            today
+        ));
+        // 從今天到未來的區間，截到今天後也只剩一天。
+        assert!(single_day(
+            RangePreset::Between {
+                since: today,
+                until: date(2026, 12, 9)
+            },
+            today
+        ));
+        assert!(!single_day(RangePreset::LastDays(7), today));
         assert_eq!(
             query(RangePreset::LastDays(7)),
             AnalysisQuery::Overview {

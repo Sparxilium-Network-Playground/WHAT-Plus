@@ -1,4 +1,4 @@
-//! 總覽頁：今日／本週／本月／範圍統計、每日費用圖、模型排行、目前計費區塊。
+//! 總覽頁：今日／本週／本月／範圍統計、每日（範圍只有一天時為每小時）費用圖、模型排行、目前計費區塊。
 
 use slint::ComponentHandle;
 use what_query::{ActiveBlock as Active, Overview, RangePreset};
@@ -7,7 +7,7 @@ use super::common::{Vc, cost_card, model, split_by_source, tooltip};
 use super::{blocks, chart, format, overview_range, share};
 use crate::{AppWindow, ModelShare, OverviewData};
 
-/// 畫出總覽。回傳 false 代表伺服器沒有照要求的範圍計算（舊版伺服器）。
+/// 畫出總覽。回傳 false 代表伺服器沒有照要求的範圍計算，或沒有提供每小時資料（舊版伺服器）。
 pub fn render(
     ui: &AppWindow,
     vc: &Vc,
@@ -17,6 +17,8 @@ pub fn render(
 ) -> bool {
     let data = ui.global::<OverviewData>();
     let today = what_core::report::local_date(vc.now, &vc.tz);
+    let single_day = overview_range::single_day(range, today);
+    let hourly = single_day && !out.hourly_series.is_empty();
     let honored = overview_range::matches(
         range,
         today,
@@ -37,10 +39,17 @@ pub fn render(
         cost_card(range_label.clone(), &out.range, vc),
     ]));
     data.set_range_title(
-        vc.t(
-            &format!("Daily cost — {range_label}"),
-            &format!("每日費用 — {range_label}"),
-        )
+        if hourly {
+            vc.t(
+                &format!("Hourly cost — {range_label}"),
+                &format!("每小時費用 — {range_label}"),
+            )
+        } else {
+            vc.t(
+                &format!("Daily cost — {range_label}"),
+                &format!("每日費用 — {range_label}"),
+            )
+        }
         .into(),
     );
     data.set_share_title(
@@ -51,8 +60,35 @@ pub fn render(
         .into(),
     );
 
-    let points = out
-        .daily_series
+    let points = if hourly {
+        let day = format::date_long(out.daily_series.last().map_or(today, |d| d.start), vc.zh);
+        out.hourly_series
+            .iter()
+            .map(|h| {
+                let parts = split_by_source(&h.models);
+                chart::Point {
+                    label: format!("{:02}", h.hour),
+                    values: parts.map(|t| t.cost_usd),
+                    tip: tooltip(
+                        &format!("{day} {:02}:00–{:02}:00", h.hour, h.hour + 1),
+                        &parts,
+                        vc,
+                    ),
+                }
+            })
+            .collect()
+    } else {
+        daily_points(out, vc)
+    };
+    let chart = chart::build(points, format::usd);
+    data.set_chart(chart.bars);
+    data.set_y_labels(chart.y_labels);
+    render_models(ui, vc, out, active);
+    honored && (hourly || !single_day)
+}
+
+fn daily_points(out: &Overview, vc: &Vc) -> Vec<chart::Point> {
+    out.daily_series
         .iter()
         .map(|day| {
             let parts = split_by_source(&day.models);
@@ -62,11 +98,11 @@ pub fn render(
                 tip: tooltip(&format::date_long(day.start, vc.zh), &parts, vc),
             }
         })
-        .collect();
-    let chart = chart::build(points, format::usd);
-    data.set_chart(chart.bars);
-    data.set_y_labels(chart.y_labels);
+        .collect()
+}
 
+fn render_models(ui: &AppWindow, vc: &Vc, out: &Overview, active: Option<&Active>) {
+    let data = ui.global::<OverviewData>();
     let max_cost = out.models.first().map(|m| m.totals.cost_usd).unwrap_or(0.0);
     let models: Vec<ModelShare> = out
         .models
@@ -93,5 +129,4 @@ pub fn render(
             .map(|a| blocks::active_block(&a.view, a.source, a.token_limit, vc))
             .unwrap_or_default(),
     );
-    honored
 }
