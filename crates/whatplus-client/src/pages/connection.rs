@@ -196,6 +196,7 @@ fn connect(ctx: &Ctx, pending: &Pending) {
     let opts = ConnectOptions {
         host,
         port,
+        tunnel: None,
         key,
         known_fingerprint: known,
         client_name: format!("whatplus-client/{}", env!("CARGO_PKG_VERSION")),

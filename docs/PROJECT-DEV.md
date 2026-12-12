@@ -38,7 +38,7 @@ whatplus-client ──Status/Schedules/...─────┘  ▲
 | `what-core`、`what-sources`、`what-pricing` | 資料模型（含 `PricingInput`）、ccusage 轉接（只產生未計價的紀錄）、價格表與計價（`PricingTable::price`）、列出與搜尋模型單價（`catalog.rs`，`PricingTable::search`） |
 | `what-query` | 用量分析（總覽、期間報表、專案、Session、計費區塊）；結果型別可序列化，伺服器計算、客戶端顯示 |
 | `whatplus-proto` | `Request` / `Response`、資料型別、封包（4 bytes 長度＋JSON，上限 16 MB） |
-| `whatplus-ssh` | 金鑰掃描／解析／產生（只支援 Ed25519）、指紋、IP 白名單、用戶端連線（TOFU） |
+| `whatplus-ssh` | 金鑰掃描／解析／產生（只支援 Ed25519）、指紋、IP 白名單、用戶端連線（TOFU）、`ws`：SSH over WebSocket（用戶端可帶 Cloudflare Access service token；`WsIo` 把 WebSocket 包成位元組串流給 russh，送出時每個 message 最多 64 KiB） |
 | `whatplus-term` | 伺服器與來源端 TUI 共用的純文字繪製（GitStatus 風格） |
 | `whatplus-server` | daemon（`run`）與 Admin TUI（`admin`） |
 | `whatplus-agent` | 上傳（`run`）與設定 TUI（`admin`） |
@@ -51,7 +51,7 @@ whatplus-client ──Status/Schedules/...─────┘  ▲
 | `config` | `config.conf`（key=value，有 `config.version`）；secret 只存路徑 |
 | `db/` | 所有 SQL。設定變更一律經 `Store::mutate`（transaction + `revision + 1`）。`schema.sql`、`PRAGMA user_version` |
 | `auth` | 公鑰＋白名單快照，依 revision 重新載入（對應 GitStatus 的 RuleSetHolder） |
-| `ssh/` | `mod.rs`：自己 accept TCP，**握手前**檢查白名單與「至少一把 admin」；`handler.rs`：russh Handler；`session.rs`：一問一答迴圈 |
+| `ssh/` | `mod.rs`：自己 accept TCP，**握手前**檢查白名單與「至少一把 admin」（`Gate`）；`handler.rs`：russh Handler（`Entry::WebSocket` 只接受 agent 金鑰）；`session.rs`：一問一答迴圈；`ws.rs`：可選的 WebSocket 入口（`websocket.port`），通過同一個 `Gate` 後升級 WebSocket，再跑同一套 SSH。TCP 對方在 `websocket.trustedProxies` 內時，個別金鑰的 IP 限制與紀錄改用 `CF-Connecting-IP`／`X-Forwarded-For` 的位址 |
 | `api/` | 請求處理，依角色限制（agent 只能 `Upload` / `UploadState`） |
 | `report/` | `period`（期間與排程時間）、`aggregate`（彙總）、`format`（en / zh-TW 措辭，產生 `Card`）、`card`（報告卡片：標題、說明、欄位、顏色；`fit()` 套用 Discord embed 長度上限，`to_text()` 給客戶端預覽）。報告以一則 embed 發送，Bot 需要 Embed Links 權限 |
 | `pricing/` | 伺服器計價。`mod.rs`：目前的價格表（`RwLock<Arc<PricingTable>>`），上傳時 `price_records`；`update` 下載 LiteLLM 價格表（`what_pricing::fetch_update`，存到 `pricing.dir`，預設資料庫旁的 `pricing/`）後換表並 `reprice_all`；啟動時價格表識別字串（`built-in:<版本>:<快照雜湊>`／`downloaded:<時間>`）與 `runtime_status` 不同就重新計價；快照雜湊來自 `what_pricing::embedded_snapshot_id`，同一版本號換了內建價格表也會重新計價。`auto.rs`：每分鐘檢查每日自動更新（設定存在 `server_setting`，預設關閉；設定儲存前的觸發時間不算） |
@@ -68,7 +68,8 @@ whatplus-client ──Status/Schedules/...─────┘  ▲
 - `upload`：先問伺服器這台機器最新一筆**附有計價資料**的紀錄時間（`UploadState.latest_priced`），往前 24 小時起重送（伺服器以內容去重），分批送出，每批最多 2000 筆。伺服器沒有資料，或只有舊版來源端上傳的紀錄時全部上傳。
 - `daemon`：每 30 秒讀一次 `agent.json`，間隔到了就上傳。伺服器位址、私鑰、已確認的指紋三者缺一就不連線。
 - `tui/`：Server address、Private key（掃描或產生）、Verify server（TOFU）、Upload interval、Upload now、Re-send all、Show local usage sources。
-- `setup_cli`：`whatplus-agent setup status|server|key|probe|trust|interval|sources`，給設定精靈呼叫。`trust` 的結束代碼：0 成功、3 金鑰被拒、4 是 admin 金鑰、5 指紋改變。
+- `config`：`agent.json` 以 0600 寫入（含 Access token）。`Host` 是網址或設定了 `access_client_id` 時經由 WebSocket 連線（`AgentConfig::tunnel`）。
+- `setup_cli`：`whatplus-agent setup status|server|access|key|probe|trust|interval|sources`，給設定精靈呼叫。`access <client-id>` 從 stdin 讀 client secret。`trust` 的結束代碼：0 成功、3 金鑰被拒、4 是 admin 金鑰、5 指紋改變。
 - 記憶體：image 設定 `WHAT_SOURCES_SINGLE_THREAD=1`，ccusage 一次只讀一個日誌檔。預設每個 CPU 核心同時讀入一整個檔案，100 MB 以上的 Claude 日誌會讓峰值到 840 MB，超過 `mem_limit: 512m` 被 OOM kill；單執行緒約 160 MB。
 
 ### 客戶端（`whatplus-client`）
@@ -137,7 +138,7 @@ Schema 版本 2 新增 `usage_record.pricing_json` 與 `server_setting`（版本
 
 | 項目 | 實作 |
 |---|---|
-| 傳輸 | 全程 SSH；只開一個 port；不提供 shell、exec、pty、轉發 |
+| 傳輸 | 全程 SSH；不提供 shell、exec、pty、轉發。預設只開一個 port；可選的 WebSocket 入口（`websocket.port`，預設關閉）是同一套 SSH 包在 WebSocket 裡，只接受 agent 金鑰，給 Cloudflare Tunnel＋Access 後面的外網來源端（[REMOTE-AGENT.md](REMOTE-AGENT.md)） |
 | 驗證 | 只接受 Ed25519 公鑰；`auth_rejection_time` 1 秒；每條連線最多 3 次嘗試；同時最多 32 條連線 |
 | IP | 握手前檢查全域白名單（空白名單＝全部拒絕）；個別公鑰可再限制 CIDR |
 | Fail-closed | 沒有啟用中的 admin 公鑰時拒絕所有連線、不排程；TUI 不允許停用或刪除最後一把 admin |

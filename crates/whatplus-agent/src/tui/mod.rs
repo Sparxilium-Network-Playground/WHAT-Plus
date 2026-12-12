@@ -47,14 +47,7 @@ fn header(ctx: &Ctx) -> Result<Vec<String>> {
     let state = ctx.paths.load_state();
     let or_dash = |s: Option<String>| s.unwrap_or_else(|| "-".into());
     let mut lines = vec![
-        format!(
-            " Server:       {}",
-            if cfg.server_host.is_empty() {
-                "-".to_string()
-            } else {
-                format!("{}:{}", cfg.server_host, cfg.server_port)
-            }
-        ),
+        format!(" Server:       {}", cfg.target()),
         format!(
             " Fingerprint:  {}",
             cfg.server_fingerprint

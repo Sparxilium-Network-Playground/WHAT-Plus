@@ -44,14 +44,15 @@ pub fn options(
     config: &AgentConfig,
     key: Arc<whatplus_ssh::PrivateKey>,
     known: Option<String>,
-) -> ConnectOptions {
-    ConnectOptions {
+) -> Result<ConnectOptions> {
+    Ok(ConnectOptions {
         host: config.server_host.trim().to_string(),
         port: config.server_port,
+        tunnel: config.tunnel()?,
         key,
         known_fingerprint: known,
         client_name: format!("whatplus-agent/{}", env!("CARGO_PKG_VERSION")),
-    }
+    })
 }
 
 /// `full = true` 時忽略伺服器狀態，全部重送。
@@ -62,7 +63,7 @@ pub async fn run_once(config: &AgentConfig, full: bool) -> Result<UploadSummary>
     }
     let key = load_key(config)?;
     let mut conn =
-        Connection::connect(options(config, key, config.server_fingerprint.clone())).await?;
+        Connection::connect(options(config, key, config.server_fingerprint.clone())?).await?;
 
     let latest = match conn.request(Request::UploadState).await? {
         Response::UploadState { latest_priced, .. } => latest_priced,

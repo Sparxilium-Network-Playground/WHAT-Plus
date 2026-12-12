@@ -8,6 +8,16 @@ config.version=1
 ssh.listen=0.0.0.0
 ssh.port=33445
 
+# Optional WebSocket entry for agents outside your network (behind Cloudflare Tunnel or another
+# HTTPS reverse proxy). Empty or 0 = off. Only agent keys can log in through it; the same SSH
+# host key, public keys and IP allowlist apply. Do not publish this port to the internet directly.
+# See docs/REMOTE-AGENT.md.
+#websocket.listen=0.0.0.0
+#websocket.port=33446
+# Connections from these addresses (the reverse proxy) may pass the original client address in
+# CF-Connecting-IP / X-Forwarded-For. Comma-separated CIDRs; empty = never trust the headers.
+#websocket.trustedProxies=172.30.33.0/24
+
 database=/data/whatplus.db
 hostKey=/data/ssh_host_ed25519_key
 

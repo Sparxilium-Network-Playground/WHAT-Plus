@@ -3,8 +3,10 @@
 //! 輸出是給腳本解析的 `key=value`，錯誤印到 stderr。結束代碼：
 //! 0 成功、1 錯誤、3 伺服器拒絕這把金鑰、4 這把金鑰是 admin、5 伺服器指紋改變。
 //!
-//! - `setup status`                → `server=`、`port=`、`key=`、`public_key=`、`fingerprint=`、`interval=`
-//! - `setup server <host> [port]`  → 換伺服器時清除已確認的指紋
+//! - `setup status`                → `server=`、`port=`、`target=`、`access_token=`、`key=`、`public_key=`、
+//!   `fingerprint=`、`interval=`
+//! - `setup server <host> [port]`  → 換伺服器時清除已確認的指紋；host 可以是 `wss://` 網址
+//! - `setup access [client-id]`    → 從 stdin 讀一行 client secret（不放在命令列）；不給 id 就清除
 //! - `setup key <comment>`         → 沿用 keys/ 中的專用金鑰，沒有就產生；印出 `public_key=`
 //! - `setup probe`                 → 連線但不登入，印出伺服器的 `fingerprint=`
 //! - `setup trust <fingerprint>`   → 記住指紋並測試登入
@@ -32,13 +34,14 @@ pub fn run(rt: &Runtime, paths: Paths, args: &[String]) -> ExitCode {
     let result = match arg(0) {
         "status" => status(&paths).map(|_| 0),
         "server" => server(&paths, arg(1), arg(2)).map(|_| 0),
+        "access" => access(&paths, arg(1)).map(|_| 0),
         "key" => key(&paths, arg(1)).map(|_| 0),
         "probe" => probe(rt, &paths).map(|_| 0),
         "trust" => trust(rt, &paths, arg(1)),
         "interval" => interval(&paths, arg(1)).map(|_| 0),
         "sources" => sources().map(|_| 0),
         other => Err(anyhow!(
-            "unknown setup command {other:?}; use status, server, key, probe, trust, interval or sources"
+            "unknown setup command {other:?}; use status, server, access, key, probe, trust, interval or sources"
         )),
     };
     match result {
@@ -57,6 +60,11 @@ fn status(paths: &Paths) -> Result<()> {
         .unwrap_or_default();
     println!("server={}", cfg.server_host);
     println!("port={}", cfg.server_port);
+    println!("target={}", cfg.target());
+    println!(
+        "access_token={}",
+        if cfg.access_client_id.is_empty() { "none" } else { "set" }
+    );
     println!(
         "key={}",
         cfg.key_path
@@ -95,6 +103,36 @@ fn server(paths: &Paths, host: &str, port: &str) -> Result<()> {
     paths.save_config(&cfg)?;
     println!("server={host}");
     println!("port={port}");
+    Ok(())
+}
+
+/// Cloudflare Access service token。secret 從 stdin 讀，避免出現在 process 列表與 shell 歷史。
+fn access(paths: &Paths, client_id: &str) -> Result<()> {
+    let mut cfg = paths.load_config()?;
+    let was_tunnel = cfg.uses_tunnel();
+    let id = client_id.trim();
+    if id.is_empty() {
+        cfg.access_client_id.clear();
+        cfg.access_client_secret.clear();
+    } else {
+        let mut secret = String::new();
+        std::io::stdin()
+            .read_line(&mut secret)
+            .context("cannot read the client secret from standard input")?;
+        let secret = secret.trim();
+        if secret.is_empty() {
+            bail!("give the client secret on standard input");
+        }
+        cfg.access_client_id = id.to_string();
+        cfg.access_client_secret = secret.to_string();
+    }
+    if cfg.uses_tunnel() != was_tunnel {
+        cfg.server_fingerprint = None;
+    }
+    cfg.tunnel()?;
+    paths.save_config(&cfg)?;
+    println!("target={}", cfg.target());
+    println!("access_token={}", if id.is_empty() { "none" } else { "set" });
     Ok(())
 }
 
@@ -137,7 +175,7 @@ fn ready(paths: &Paths) -> Result<AgentConfig> {
 fn probe(rt: &Runtime, paths: &Paths) -> Result<()> {
     let cfg = ready(paths)?;
     let key = upload::load_key(&cfg)?;
-    match rt.block_on(Connection::connect(upload::options(&cfg, key, None))) {
+    match rt.block_on(Connection::connect(upload::options(&cfg, key, None)?)) {
         Err(ConnectError::UnknownHost { fingerprint }) => {
             println!("fingerprint={fingerprint}");
             Ok(())
@@ -159,7 +197,7 @@ fn trust(rt: &Runtime, paths: &Paths, fingerprint: &str) -> Result<u8> {
         &cfg,
         key,
         cfg.server_fingerprint.clone(),
-    )));
+    )?));
     match result {
         Ok(conn) => {
             let (role, name) = (conn.role, conn.name.clone());

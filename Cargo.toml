@@ -39,6 +39,8 @@ sha2 = "0.10"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 crossterm = "0.29"
+tokio-tungstenite = { version = "0.28", default-features = false }
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 
 [profile.release]
 lto = "thin"

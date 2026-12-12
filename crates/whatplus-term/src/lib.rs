@@ -100,13 +100,39 @@ impl Term {
         label: &str,
         initial: &str,
     ) -> Result<Option<String>> {
+        self.input(title, help, label, initial, false)
+    }
+
+    /// 輸入 secret：畫面上只顯示 `*`，從空白開始。
+    pub fn prompt_secret(
+        &mut self,
+        title: &str,
+        help: &[&str],
+        label: &str,
+    ) -> Result<Option<String>> {
+        self.input(title, help, label, "", true)
+    }
+
+    fn input(
+        &mut self,
+        title: &str,
+        help: &[&str],
+        label: &str,
+        initial: &str,
+        masked: bool,
+    ) -> Result<Option<String>> {
         let mut value = initial.to_string();
         loop {
             let mut lines: Vec<String> = help.iter().map(|l| format!(" {l}")).collect();
             if !lines.is_empty() {
                 lines.push(String::new());
             }
-            lines.push(format!(" {label}: {value}_"));
+            let shown = if masked {
+                "*".repeat(value.chars().count())
+            } else {
+                value.clone()
+            };
+            lines.push(format!(" {label}: {shown}_"));
             self.draw(
                 title,
                 &lines,

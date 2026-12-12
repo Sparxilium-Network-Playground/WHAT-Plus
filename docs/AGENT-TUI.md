@@ -58,9 +58,16 @@ docker compose exec agent whatplus-agent admin
 
 ## Server address：伺服器位址
 
-輸入伺服器的區網位址（例如 `192.168.1.10`）與 port（預設 `33445`）。伺服器和來源端在同一台 Docker Desktop 上時，填 `host.docker.internal`。
+依序輸入：
 
-**換了位址或 port，已確認的指紋會被清除**，必須再執行一次 **Verify server and test login**。
+| 欄位 | 說明 |
+|---|---|
+| `Host` | 伺服器的區網位址（例如 `192.168.1.10`）。伺服器和來源端在同一台 Docker Desktop 上時，填 `host.docker.internal`。不在區網時填 Cloudflare Tunnel 的主機名稱（例如 `whatplus.example.com`）或 `wss://` 網址，見 [REMOTE-AGENT.md](REMOTE-AGENT.md) |
+| `Client ID` | Cloudflare Access service token。**區網直接連線時留空** |
+| `Client Secret` | 填了 Client ID 才會問；輸入時只顯示 `*`。已存過 secret 時留空代表沿用 |
+| `Port` | 直接連線時才會問，預設 `33445` |
+
+**換了位址、port，或在直接連線與 WebSocket 之間切換，已確認的指紋會被清除**，必須再執行一次 **Verify server and test login**。只換 token 不會清除指紋。
 
 ## Private key：私鑰
 

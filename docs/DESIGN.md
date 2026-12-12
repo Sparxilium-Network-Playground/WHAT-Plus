@@ -18,7 +18,7 @@
 
 ## 通訊與驗證：全程 SSH（russh）
 
-- 整個系統**沒有 HTTP 端點**，只有伺服器的一個 SSH port（暫定 `33445`）。
+- 整個系統**沒有 HTTP 端點**，只有伺服器的一個 SSH port（暫定 `33445`）。（2026-12-13 補充：可選的 WebSocket 入口只做 WebSocket 升級，裡面仍是同一套 SSH，給外網來源端經由 Cloudflare Tunnel 使用，預設關閉。）
 - 連線先比對 **IP 白名單**（CIDR，例如 `192.168.0.0/16`），不在名單內就直接斷線，不進入 SSH 握手。白名單是空的時候拒絕所有連線。
 - 用戶端只能用 **Ed25519 公鑰**驗證，不支援密碼或 keyboard-interactive。
 - 不提供 shell、exec、port forwarding，只接受一個自訂 subsystem（`whatplus`）。subsystem 內以長度前綴的 JSON 訊息交換。

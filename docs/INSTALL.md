@@ -142,6 +142,8 @@ cargo build --release -p whatplus-client
 
 之後要修改設定可以再執行一次精靈（選 **2) Setup**），或使用[來源端設定畫面](AGENT-TUI.md)。
 
+不在區網的電腦（例如帶出門的筆電）可以經由 Cloudflare Tunnel 上傳，見 [REMOTE-AGENT.md](REMOTE-AGENT.md)。
+
 ## 6. 設定排程
 
 在管理客戶端的**排程**頁新增每日、每週或每月報告，選擇時間、內容與頻道。想先看看效果，可以在**立即發送**頁選擇期間與頻道，按「預覽」或「發送」。

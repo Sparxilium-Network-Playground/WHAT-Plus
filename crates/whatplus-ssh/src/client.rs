@@ -2,6 +2,8 @@
 //!
 //! 伺服器的 host key 採 TOFU：沒有記錄過指紋時，連線會以 [`ConnectError::UnknownHost`]
 //! 失敗並帶回伺服器指紋，由使用者確認後再帶著指紋重新連線；指紋不符就拒絕連線。
+//!
+//! 預設直接以 TCP 連線；[`ConnectOptions::tunnel`] 有值時改經由 WebSocket（[`crate::ws`]）。
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -15,6 +17,7 @@ use whatplus_proto::{
 };
 
 use crate::keys::fingerprint;
+use crate::ws::{self, Tunnel, TunnelError};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(180);
@@ -30,6 +33,9 @@ pub enum ConnectError {
     AuthRejected,
     #[error("connection failed: {0}")]
     Network(String),
+    /// WebSocket 入口（反向代理／Cloudflare Access）拒絕或回應錯誤。
+    #[error("{0}")]
+    Tunnel(String),
     #[error("timed out")]
     Timeout,
     #[error("server error: {0}")]
@@ -51,6 +57,8 @@ impl From<FrameError> for ConnectError {
 pub struct ConnectOptions {
     pub host: String,
     pub port: u16,
+    /// 經由 WebSocket 連線；有值時忽略 `host` 與 `port`。
+    pub tunnel: Option<Tunnel>,
     pub key: Arc<PrivateKey>,
     /// 已確認的伺服器指紋；`None` 表示第一次連線。
     pub known_fingerprint: Option<String>,
@@ -100,11 +108,26 @@ impl Connection {
             inactivity_timeout: Some(Duration::from_secs(300)),
             ..Default::default()
         });
-        let addr = (opts.host.as_str(), opts.port);
-        let connected =
-            tokio::time::timeout(CONNECT_TIMEOUT, client::connect(config, addr, handler))
-                .await
-                .map_err(|_| ConnectError::Timeout)?;
+        let connecting = async {
+            match &opts.tunnel {
+                None => {
+                    let addr = (opts.host.as_str(), opts.port);
+                    Ok::<_, ConnectError>(client::connect(config, addr, handler).await)
+                }
+                Some(tunnel) => {
+                    let io = ws::connect(tunnel, &opts.client_name)
+                        .await
+                        .map_err(|e| match e {
+                            TunnelError::Rejected(m) => ConnectError::Tunnel(m),
+                            TunnelError::Network(m) => ConnectError::Network(m),
+                        })?;
+                    Ok(client::connect_stream(config, io, handler).await)
+                }
+            }
+        };
+        let connected = tokio::time::timeout(CONNECT_TIMEOUT, connecting)
+            .await
+            .map_err(|_| ConnectError::Timeout)??;
         let mut handle = match connected {
             Ok(handle) => handle,
             Err(e) => {

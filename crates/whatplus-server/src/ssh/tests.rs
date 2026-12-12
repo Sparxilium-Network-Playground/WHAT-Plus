@@ -16,6 +16,7 @@ use crate::discord::Discord;
 
 struct Fixture {
     port: u16,
+    ws_port: u16,
     host_fp: String,
     store: Arc<Store>,
 }
@@ -56,9 +57,13 @@ async fn start(store: Arc<Store>) -> Fixture {
     });
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
-    tokio::spawn(serve_on(listener, app, host_key));
+    let ws_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let ws_port = ws_listener.local_addr().unwrap().port();
+    tokio::spawn(serve_on(listener, app.clone(), host_key.clone()));
+    tokio::spawn(super::ws::serve_on(ws_listener, app, host_key));
     Fixture {
         port,
+        ws_port,
         host_fp,
         store,
     }
@@ -68,9 +73,28 @@ fn opts(f: &Fixture, key: &Arc<whatplus_ssh::PrivateKey>, known: Option<&str>) -
     ConnectOptions {
         host: "127.0.0.1".into(),
         port: f.port,
+        tunnel: None,
         key: key.clone(),
         known_fingerprint: known.map(str::to_string),
         client_name: "test".into(),
+    }
+}
+
+/// 經由 WebSocket 入口連線（帶 Access token 標頭；伺服器本身不檢查它）。
+fn ws_opts(
+    f: &Fixture,
+    key: &Arc<whatplus_ssh::PrivateKey>,
+    known: Option<&str>,
+) -> ConnectOptions {
+    ConnectOptions {
+        tunnel: Some(whatplus_ssh::ws::Tunnel {
+            url: format!("ws://127.0.0.1:{}/", f.ws_port),
+            access: Some(whatplus_ssh::ws::AccessToken {
+                client_id: "id.access".into(),
+                client_secret: "secret".into(),
+            }),
+        }),
+        ..opts(f, key, known)
     }
 }
 
@@ -427,4 +451,59 @@ async fn refuses_outside_allowlist_and_without_admin() {
         Connection::connect(opts(&f, &admin_key, None)).await,
         Err(ConnectError::Network(_))
     ));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn websocket_entry_accepts_agent_keys_only() {
+    let store = Arc::new(Store::open_in_memory().unwrap());
+    store.add_allowed_network("127.0.0.0/8").unwrap();
+    let (admin_key, admin_pub) = new_key("admin");
+    let (agent_key, agent_pub) = new_key("agent");
+    let (stranger_key, _) = new_key("stranger");
+    register(&store, "me", Role::Admin, &admin_pub);
+    register(&store, "laptop", Role::Agent, &agent_pub);
+    let f = start(store).await;
+
+    // 指紋和 SSH port 相同（同一把 host key），TOFU 一樣適用。
+    match Connection::connect(ws_opts(&f, &agent_key, None)).await {
+        Err(ConnectError::UnknownHost { fingerprint }) => assert_eq!(fingerprint, f.host_fp),
+        other => panic!("expected UnknownHost, got {:?}", other.err()),
+    }
+    let wrong = "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+    assert!(matches!(
+        Connection::connect(ws_opts(&f, &agent_key, Some(wrong))).await,
+        Err(ConnectError::HostKeyChanged { .. })
+    ));
+    // admin 金鑰不能從 WebSocket 入口登入，未註冊的金鑰也不行。
+    assert!(matches!(
+        Connection::connect(ws_opts(&f, &admin_key, Some(&f.host_fp))).await,
+        Err(ConnectError::AuthRejected)
+    ));
+    assert!(matches!(
+        Connection::connect(ws_opts(&f, &stranger_key, Some(&f.host_fp))).await,
+        Err(ConnectError::AuthRejected)
+    ));
+    // admin 金鑰從 SSH port 仍可登入。
+    Connection::connect(opts(&f, &admin_key, Some(&f.host_fp)))
+        .await
+        .unwrap()
+        .close()
+        .await;
+
+    let mut agent = Connection::connect(ws_opts(&f, &agent_key, Some(&f.host_fp)))
+        .await
+        .unwrap();
+    assert_eq!(agent.role, Role::Agent);
+    agent
+        .request(Request::Upload {
+            records: vec![record()],
+        })
+        .await
+        .unwrap();
+    match agent.request(Request::UploadState).await.unwrap() {
+        Response::UploadState { records, .. } => assert_eq!(records, 1),
+        other => panic!("{other:?}"),
+    }
+    assert!(agent.request(Request::ListKeys).await.is_err());
+    agent.close().await;
 }
