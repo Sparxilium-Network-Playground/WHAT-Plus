@@ -19,13 +19,7 @@ use crate::app::App;
 use crate::auth::Identity;
 
 /// 連線從哪個入口進來。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Entry {
-    /// SSH port。
-    Direct,
-    /// WebSocket 入口（反向代理後面）。
-    WebSocket,
-}
+pub use whatplus_proto::ConnectionEntry as Entry;
 
 pub struct ConnHandler {
     app: Arc<App>,
@@ -94,7 +88,7 @@ impl server::Handler for ConnHandler {
             Some(identity) => {
                 tracing::info!(peer = ?self.peer, name = %identity.name, role = identity.role.as_str(), entry = ?self.entry, "authenticated");
                 let ip = self.peer_ip().map(|i| i.to_string()).unwrap_or_default();
-                let _ = self.app.store.record_activity(identity.key_id, &ip);
+                let _ = self.app.store.record_activity(identity.key_id, &ip, self.entry);
                 self.identity = Some(identity);
                 Ok(Auth::Accept)
             }

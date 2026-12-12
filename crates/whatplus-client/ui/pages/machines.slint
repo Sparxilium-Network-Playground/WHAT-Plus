@@ -17,7 +17,7 @@ export component MachinesPage inherits PageFrame {
         VerticalLayout {
             padding: 6px;
             for row in MachineData.rows: ListRow {
-                title: row.name + "  [" + row.role + "]";
+                title: row.name + "  [" + row.role + "]" + (row.version == "" ? "" : "  " + row.version);
                 detail: row.fingerprint + "  ·  " + row.records + "  ·  " + row.last-seen + "  ·  " + row.cidrs;
                 dimmed: !row.enabled;
                 if row.editable: Button {

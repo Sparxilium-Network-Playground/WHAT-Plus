@@ -226,6 +226,8 @@ export struct MachineRow {
     fingerprint: string,
     records: string,
     last-seen: string,
+    // 最近一次連線的程式版本，例如「v0.2.12」；未知時為空字串。
+    version: string,
     cidrs: string,
     enabled: bool,
     editable: bool,

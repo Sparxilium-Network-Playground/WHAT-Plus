@@ -123,7 +123,7 @@ src/
 | `configuration_state` | `revision`，daemon 輪詢以重新載入驗證設定 |
 | `authorized_key` | 公鑰、角色、指紋（唯一）、個別 IP 限制、啟用 |
 | `allowed_network` | 全域白名單 |
-| `key_activity` | 最後連線時間與 IP（執行期，不 bump revision） |
+| `key_activity` | 最後連線時間、IP、入口（`direct`／`websocket`）、用戶端名稱與版本（Hello 的 `client`，去除控制字元、最多 64 字）。執行期，不 bump revision |
 | `usage_record` | `(agent_id, record_key)` 唯一。`record_key` 是來源、時間、模型、session 與 token 數的 SHA-256 前 16 bytes；費用不列入，重送時會覆寫費用。`pricing_json` 是 `PricingInput`，NULL 表示舊版來源端上傳（沿用其費用）；舊版來源端重送時保留已有的 `pricing_json` 與伺服器算的費用 |
 | `server_setting` | 管理客戶端修改的伺服器設定（JSON），目前只有價格表自動更新（`pricing`） |
 | `discord_destination`、`destination_health` | 目的地與最近發送結果 |
@@ -131,6 +131,7 @@ src/
 | `runtime_status` | 心跳、host key 指紋、Discord 狀態、重啟 token、最近報告、最近一次被白名單拒絕的位址（同一位址每分鐘最多寫一次）、價格表（`pricing.*`：使用中的版本、識別字串、最近一次更新、自動更新處理到的觸發時間） |
 
 Schema 版本 2 新增 `usage_record.pricing_json` 與 `server_setting`（版本 1 的資料庫以 `ALTER TABLE` 升級）。
+Schema 版本 3 新增 `key_activity.last_seen_entry` 與 `last_client`（`add_column`：資料表存在且沒有該欄位時才 `ALTER TABLE`）。協定沒有升版：`KeyInfo.last_seen_entry`／`last_client` 與 `ServerStatus.websocket` 都有 serde 預設值，舊版客戶端忽略、新版客戶端讀舊伺服器時為 `None`。
 
 變更 schema 時要把 `db::SCHEMA_VERSION` 加一並寫升級步驟；變更 `config.conf` 時要把 `config::CONFIG_VERSION` 與 setup 腳本的 `CONFIG_VERSION` 加一。
 

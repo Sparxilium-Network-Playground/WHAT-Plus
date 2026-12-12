@@ -1,7 +1,7 @@
 //! 已註冊的公鑰（authorized_key）與連線紀錄（key_activity）。
 
 use anyhow::{Result, bail};
-use whatplus_proto::{KeyInfo, Role};
+use whatplus_proto::{ConnectionEntry, KeyInfo, Role};
 
 use super::{Store, now_rfc3339};
 use crate::params;
@@ -56,7 +56,8 @@ impl Store {
         self.lock().query_map(
             "SELECT k.id, k.name, k.role, k.fingerprint, k.public_key, k.allowed_cidrs, k.enabled,
                     a.last_seen_at, a.last_seen_ip,
-                    (SELECT COUNT(*) FROM usage_record u WHERE u.agent_id = k.id)
+                    (SELECT COUNT(*) FROM usage_record u WHERE u.agent_id = k.id),
+                    a.last_seen_entry, a.last_client
              FROM authorized_key k LEFT JOIN key_activity a ON a.key_id = k.id
              ORDER BY k.role, k.name",
             &[],
@@ -72,6 +73,10 @@ impl Store {
                     last_seen_at: r.get(7)?,
                     last_seen_ip: r.get(8)?,
                     record_count: r.get::<i64>(9)? as u64,
+                    last_seen_entry: r
+                        .get::<Option<String>>(10)?
+                        .and_then(|s| ConnectionEntry::parse(&s)),
+                    last_client: r.get(11)?,
                 })
             },
         )
@@ -156,11 +161,23 @@ impl Store {
     }
 
     /// 記錄成功登入（執行期狀態，不 bump revision）。
-    pub fn record_activity(&self, key_id: i64, ip: &str) -> Result<()> {
+    pub fn record_activity(&self, key_id: i64, ip: &str, entry: ConnectionEntry) -> Result<()> {
         self.lock().execute(
-            "INSERT INTO key_activity (key_id, last_seen_at, last_seen_ip) VALUES (?, ?, ?)
-             ON CONFLICT(key_id) DO UPDATE SET last_seen_at = excluded.last_seen_at, last_seen_ip = excluded.last_seen_ip",
-            params![key_id, now_rfc3339(), ip],
+            "INSERT INTO key_activity (key_id, last_seen_at, last_seen_ip, last_seen_entry)
+             VALUES (?, ?, ?, ?)
+             ON CONFLICT(key_id) DO UPDATE SET last_seen_at = excluded.last_seen_at,
+                last_seen_ip = excluded.last_seen_ip, last_seen_entry = excluded.last_seen_entry",
+            params![key_id, now_rfc3339(), ip, entry.as_str()],
+        )?;
+        Ok(())
+    }
+
+    /// 連線送來的用戶端名稱與版本（Hello 的 `client`），呼叫端應先截斷、去除控制字元。
+    pub fn record_client(&self, key_id: i64, client: &str) -> Result<()> {
+        self.lock().execute(
+            "INSERT INTO key_activity (key_id, last_client) VALUES (?, ?)
+             ON CONFLICT(key_id) DO UPDATE SET last_client = excluded.last_client",
+            params![key_id, client],
         )?;
         Ok(())
     }

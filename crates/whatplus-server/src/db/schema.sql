@@ -23,9 +23,11 @@ CREATE TABLE IF NOT EXISTS allowed_network (
 );
 
 CREATE TABLE IF NOT EXISTS key_activity (
-    key_id       INTEGER PRIMARY KEY,
-    last_seen_at TEXT,
-    last_seen_ip TEXT
+    key_id          INTEGER PRIMARY KEY,
+    last_seen_at    TEXT,
+    last_seen_ip    TEXT,
+    last_seen_entry TEXT,
+    last_client     TEXT
 );
 
 CREATE TABLE IF NOT EXISTS usage_record (

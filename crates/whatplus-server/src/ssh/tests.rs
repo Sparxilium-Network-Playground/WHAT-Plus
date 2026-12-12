@@ -506,4 +506,26 @@ async fn websocket_entry_accepts_agent_keys_only() {
     }
     assert!(agent.request(Request::ListKeys).await.is_err());
     agent.close().await;
+
+    // 管理客戶端看得到每台機器最近從哪個入口連線，以及用戶端版本。
+    let mut admin = Connection::connect(opts(&f, &admin_key, Some(&f.host_fp)))
+        .await
+        .unwrap();
+    let Response::Keys { keys } = admin.request(Request::ListKeys).await.unwrap() else {
+        panic!()
+    };
+    let laptop = keys.iter().find(|k| k.name == "laptop").unwrap();
+    assert_eq!(
+        laptop.last_seen_entry,
+        Some(whatplus_proto::ConnectionEntry::WebSocket)
+    );
+    assert_eq!(laptop.last_client.as_deref(), Some("test"));
+    let me = keys.iter().find(|k| k.name == "me").unwrap();
+    assert_eq!(me.last_seen_entry, Some(whatplus_proto::ConnectionEntry::Direct));
+    let Response::Status { status } = admin.request(Request::Status).await.unwrap() else {
+        panic!()
+    };
+    // 測試的設定沒有開啟 websocket.port（入口是測試自己啟動的）。
+    assert_eq!(status.websocket.unwrap().port, None);
+    admin.close().await;
 }

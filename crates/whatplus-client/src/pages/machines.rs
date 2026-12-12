@@ -1,7 +1,7 @@
 //! 來源機器頁：列出公鑰、新增／停用／刪除 agent 公鑰（admin 公鑰只能在伺服器 TUI 管理）。
 
 use slint::{ComponentHandle, ModelRc, VecModel};
-use whatplus_proto::{AgentKeyInput, KeyInfo, Request, Response, Role};
+use whatplus_proto::{AgentKeyInput, ConnectionEntry, KeyInfo, Request, Response, Role};
 
 use crate::ctx::Ctx;
 use crate::{AppWindow, MachineData, MachineRow};
@@ -80,8 +80,13 @@ fn row_enabled(ui: &AppWindow, id: i32) -> bool {
 
 fn row(ctx: &Ctx, k: &KeyInfo) -> MachineRow {
     let records = format!("{} {}", k.record_count, ctx.t("records", "筆紀錄"));
+    let via = match k.last_seen_entry {
+        Some(ConnectionEntry::Direct) => ctx.t(", direct SSH", "，直接連線"),
+        Some(ConnectionEntry::WebSocket) => ctx.t(", via tunnel", "，經由 Tunnel"),
+        None => String::new(),
+    };
     let last_seen = match (&k.last_seen_at, &k.last_seen_ip) {
-        (Some(t), Some(ip)) => format!("{} {t} ({ip})", ctx.t("last seen", "最後連線")),
+        (Some(t), Some(ip)) => format!("{} {t} ({ip}{via})", ctx.t("last seen", "最後連線")),
         _ => ctx.t("never connected", "從未連線"),
     };
     let cidrs = if k.allowed_cidrs.is_empty() {
@@ -96,9 +101,25 @@ fn row(ctx: &Ctx, k: &KeyInfo) -> MachineRow {
         fingerprint: k.fingerprint.clone().into(),
         records: records.into(),
         last_seen: last_seen.into(),
+        version: version_label(k.role, k.last_client.as_deref()).into(),
         cidrs: cidrs.into(),
         enabled: k.enabled,
         editable: k.role == Role::Agent,
+    }
+}
+
+/// `whatplus-agent/0.2.12` → `v0.2.12`（程式符合角色時只顯示版本）；其他程式顯示完整名稱。
+fn version_label(role: Role, client: Option<&str>) -> String {
+    let Some(client) = client.filter(|c| !c.is_empty()) else {
+        return String::new();
+    };
+    let expected = match role {
+        Role::Agent => "whatplus-agent",
+        Role::Admin => "whatplus-client",
+    };
+    match client.split_once('/') {
+        Some((program, version)) if program == expected => format!("v{version}"),
+        _ => client.to_string(),
     }
 }
 
@@ -111,4 +132,17 @@ pub fn refresh(ctx: &Ctx) {
         ui.global::<MachineData>()
             .set_rows(ModelRc::new(VecModel::from(rows)));
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn version_labels() {
+        assert_eq!(version_label(Role::Agent, Some("whatplus-agent/0.2.12")), "v0.2.12");
+        assert_eq!(version_label(Role::Admin, Some("whatplus-client/0.2.12")), "v0.2.12");
+        assert_eq!(version_label(Role::Agent, Some("test")), "test");
+        assert_eq!(version_label(Role::Agent, None), "");
+    }
 }

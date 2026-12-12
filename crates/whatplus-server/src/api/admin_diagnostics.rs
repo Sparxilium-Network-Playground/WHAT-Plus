@@ -69,7 +69,7 @@ fn build(app: &App) -> anyhow::Result<String> {
     for k in store.list_keys()? {
         writeln!(
             out,
-            "{} [{}] {} {} records={} last_seen={} from={} cidrs={}",
+            "{} [{}] {} {} records={} last_seen={} from={} via={} client={} cidrs={}",
             k.name,
             k.role.as_str(),
             k.fingerprint,
@@ -77,6 +77,8 @@ fn build(app: &App) -> anyhow::Result<String> {
             k.record_count,
             k.last_seen_at.as_deref().unwrap_or("-"),
             k.last_seen_ip.as_deref().unwrap_or("-"),
+            k.last_seen_entry.map(|e| e.as_str()).unwrap_or("-"),
+            k.last_client.as_deref().unwrap_or("-"),
             k.allowed_cidrs.join(",")
         )?;
     }

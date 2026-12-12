@@ -72,8 +72,42 @@ pub struct KeyInfo {
     /// RFC 3339；從未連線時為 `None`。
     pub last_seen_at: Option<String>,
     pub last_seen_ip: Option<String>,
+    /// 最近一次連線從哪個入口進來（0.2.12 起；較舊的伺服器不送）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_seen_entry: Option<ConnectionEntry>,
+    /// 最近一次連線的程式與版本，例如 `whatplus-agent/0.2.12`（0.2.12 起）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_client: Option<String>,
     /// 此來源上傳的紀錄數（admin 為 0）。
     pub record_count: u64,
+}
+
+/// 連線從伺服器的哪個入口進來。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConnectionEntry {
+    /// SSH port。
+    Direct,
+    /// WebSocket 入口（Cloudflare Tunnel 或其他反向代理後面）。
+    #[serde(rename = "websocket")]
+    WebSocket,
+}
+
+impl ConnectionEntry {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ConnectionEntry::Direct => "direct",
+            ConnectionEntry::WebSocket => "websocket",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "direct" => Some(ConnectionEntry::Direct),
+            "websocket" => Some(ConnectionEntry::WebSocket),
+            _ => None,
+        }
+    }
 }
 
 /// 新增或修改來源公鑰。
@@ -276,6 +310,18 @@ pub struct ServerStatus {
     pub allowed_cidrs: Vec<String>,
     pub last_report_at: Option<String>,
     pub last_report_result: Option<String>,
+    /// WebSocket 入口的設定（0.2.12 起；`None` 代表伺服器較舊、沒有回報）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub websocket: Option<WebSocketStatus>,
+}
+
+/// WebSocket 入口（給外網來源端）的設定，唯讀。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WebSocketStatus {
+    /// `None` 代表關閉。
+    pub port: Option<u16>,
+    /// 採信代理標頭的位址（CIDR）。
+    pub trusted_proxies: Vec<String>,
 }
 
 /// 價格表自動更新設定。時間以伺服器時區解讀。
@@ -372,4 +418,33 @@ pub struct EmbedPreview {
 pub struct EmbedField {
     pub name: String,
     pub value: String,
+}
+
+#[cfg(test)]
+mod compat_tests {
+    use super::*;
+
+    /// 舊版伺服器的 `KeyInfo`／`ServerStatus` 沒有新欄位，新版客戶端仍能讀取。
+    #[test]
+    fn key_info_without_new_fields() {
+        let key: KeyInfo = serde_json::from_str(
+            r#"{"id":1,"name":"a","role":"agent","fingerprint":"SHA256:x","public_key":"k",
+               "allowed_cidrs":[],"enabled":true,"last_seen_at":null,"last_seen_ip":null,
+               "record_count":0}"#,
+        )
+        .unwrap();
+        assert_eq!(key.last_seen_entry, None);
+        assert_eq!(key.last_client, None);
+        let status: ServerStatus = serde_json::from_str(
+            r#"{"server_version":"0.2.9","timezone":"UTC","host_fingerprint":"f","discord":"ok",
+               "agents":0,"records":0,"allowed_cidrs":[],"last_report_at":null,
+               "last_report_result":null}"#,
+        )
+        .unwrap();
+        assert_eq!(status.websocket, None);
+        assert_eq!(
+            serde_json::to_string(&ConnectionEntry::WebSocket).unwrap(),
+            r#""websocket""#
+        );
+    }
 }

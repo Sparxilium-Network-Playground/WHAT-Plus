@@ -2,6 +2,7 @@
 
 use whatplus_proto::{
     Destination, Language, ManualRange, ReportContent, Response, Schedule, ServerStatus,
+    WebSocketStatus,
 };
 
 use super::{ApiError, ApiResult};
@@ -31,6 +32,10 @@ pub fn status(app: &App) -> ApiResult {
             allowed_cidrs: store.allowed_networks()?,
             last_report_at: store.runtime_get(runtime::LAST_REPORT_AT)?,
             last_report_result: store.runtime_get(runtime::LAST_REPORT_RESULT)?,
+            websocket: Some(WebSocketStatus {
+                port: app.settings.ws_port,
+                trusted_proxies: app.settings.ws_trusted_text.clone(),
+            }),
         },
     })
 }

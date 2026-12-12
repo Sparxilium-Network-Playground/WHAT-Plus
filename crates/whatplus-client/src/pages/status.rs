@@ -1,7 +1,7 @@
 //! 伺服器狀態頁。
 
 use slint::{ComponentHandle, ModelRc, VecModel};
-use whatplus_proto::{Request, Response};
+use whatplus_proto::{Request, Response, WebSocketStatus};
 
 use crate::ctx::Ctx;
 use crate::{AppWindow, KeyValueRow, StatusData};
@@ -17,6 +17,7 @@ pub fn refresh(ctx: &Ctx) {
             return;
         };
         let dash = |v: Option<String>| v.unwrap_or_else(|| "-".into());
+        let websocket = websocket_text(ctx, s.websocket.as_ref());
         let rows = [
             (ctx.t("Server version", "伺服器版本"), s.server_version),
             (ctx.t("Time zone", "時區"), s.timezone),
@@ -27,6 +28,10 @@ pub fn refresh(ctx: &Ctx) {
             (
                 ctx.t("IP allowlist", "IP 白名單"),
                 s.allowed_cidrs.join(", "),
+            ),
+            (
+                ctx.t("Internet agents (WebSocket)", "外網來源端（WebSocket）"),
+                websocket,
             ),
             (ctx.t("Last report", "最近一次報告"), dash(s.last_report_at)),
             (ctx.t("Last result", "最近結果"), dash(s.last_report_result)),
@@ -41,4 +46,33 @@ pub fn refresh(ctx: &Ctx) {
         ui.global::<StatusData>()
             .set_rows(ModelRc::new(VecModel::from(rows)));
     });
+}
+
+/// WebSocket 入口的唯讀說明。設定只能在伺服器的設定精靈修改。
+fn websocket_text(ctx: &Ctx, ws: Option<&WebSocketStatus>) -> String {
+    match ws {
+        None => ctx.t(
+            "unknown (the server is older than 0.2.12)",
+            "未知（伺服器版本早於 0.2.12）",
+        ),
+        Some(WebSocketStatus { port: None, .. }) => ctx.t(
+            "off. To turn it on, run setup on the server: Setup, step 6 (docs/REMOTE-AGENT.md)",
+            "關閉。要開啟請在伺服器執行設定精靈：Setup 的第 6 步（docs/REMOTE-AGENT.md）",
+        ),
+        Some(WebSocketStatus {
+            port: Some(port),
+            trusted_proxies,
+        }) => {
+            let proxies = if trusted_proxies.is_empty() {
+                ctx.t("none", "無")
+            } else {
+                trusted_proxies.join(", ")
+            };
+            format!(
+                "{} {port}{} {proxies}",
+                ctx.t("on, port", "開啟，port"),
+                ctx.t("; trusted proxies:", "；信任的代理："),
+            )
+        }
+    }
 }

@@ -23,6 +23,8 @@ pub struct Settings {
     pub ws_listen: String,
     /// 這些位址來的 WebSocket 連線才採信 `CF-Connecting-IP`／`X-Forwarded-For`。
     pub ws_trusted_proxies: IpAllowList,
+    /// 同上，原始文字（給客戶端的狀態頁顯示）。
+    pub ws_trusted_text: Vec<String>,
     pub database: PathBuf,
     pub host_key: PathBuf,
     /// 下載的價格表（預設是資料庫所在目錄下的 `pricing/`）。
@@ -91,6 +93,7 @@ impl Settings {
             ws_port,
             ws_listen: get("websocket.listen", "0.0.0.0"),
             ws_trusted_proxies,
+            ws_trusted_text: trusted,
             listen: get("ssh.listen", "0.0.0.0"),
             port: get("ssh.port", &whatplus_proto::DEFAULT_PORT.to_string())
                 .parse()

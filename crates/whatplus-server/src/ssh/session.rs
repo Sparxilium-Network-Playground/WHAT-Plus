@@ -36,7 +36,11 @@ pub async fn serve(
                 .await;
                 return;
             }
-            tracing::info!(?peer, name = %who.name, client = %truncate(&client), "session started");
+            let client = truncate(&client);
+            tracing::info!(?peer, name = %who.name, %client, "session started");
+            if let Err(e) = app.store.record_client(who.key_id, &client) {
+                tracing::warn!("cannot record the client version: {e:#}");
+            }
             let welcome = Response::Welcome {
                 role: who.role,
                 name: who.name.clone(),

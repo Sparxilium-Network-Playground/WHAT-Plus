@@ -22,7 +22,7 @@ pub use records::StoredRecord;
 use sql::Conn;
 
 /// 資料庫 schema 版本（`PRAGMA user_version`）。變更 schema 時加一並寫升級步驟。
-pub const SCHEMA_VERSION: i64 = 2;
+pub const SCHEMA_VERSION: i64 = 3;
 
 pub struct Store {
     conn: Mutex<Conn>,
@@ -105,6 +105,24 @@ fn migrate(conn: &Conn, version: i64) -> Result<()> {
     if version == 1 {
         conn.execute_batch("ALTER TABLE usage_record ADD COLUMN pricing_json TEXT;")?;
     }
+    if (1..3).contains(&version) {
+        // 版本 3：連線入口與用戶端版本。
+        add_column(conn, "key_activity", "last_seen_entry", "TEXT")?;
+        add_column(conn, "key_activity", "last_client", "TEXT")?;
+    }
+    Ok(())
+}
+
+/// 資料表存在且還沒有這個欄位時才新增（資料表不存在時由 schema.sql 建立完整結構）。
+fn add_column(conn: &Conn, table: &str, column: &str, kind: &str) -> Result<()> {
+    let columns: Vec<String> = conn.query_map(
+        &format!("SELECT name FROM pragma_table_info('{table}')"),
+        &[],
+        |r| r.get(0),
+    )?;
+    if !columns.is_empty() && !columns.iter().any(|c| c == column) {
+        conn.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {kind};"))?;
+    }
     Ok(())
 }
 
@@ -153,5 +171,40 @@ mod tests {
         drop(store);
         let store = Store::open(&path).unwrap();
         assert_eq!(store.pricing_counts().unwrap(), (0, 1));
+    }
+
+    /// 版本 2 的 key_activity 沒有入口與用戶端欄位；升級後保留舊資料並可寫入新欄位。
+    #[test]
+    fn upgrades_version_2_key_activity() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("v2.db");
+        {
+            let conn = Conn::open(&path).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE key_activity (key_id INTEGER PRIMARY KEY, last_seen_at TEXT,
+                    last_seen_ip TEXT);
+                 INSERT INTO key_activity VALUES (7, '2026-12-01T00:00:00Z', '10.0.0.2');
+                 PRAGMA user_version = 2;",
+            )
+            .unwrap();
+        }
+        let store = Store::open(&path).unwrap();
+        store
+            .record_activity(7, "203.0.113.9", whatplus_proto::ConnectionEntry::WebSocket)
+            .unwrap();
+        store.record_client(7, "whatplus-agent/9.9.9").unwrap();
+        drop(store);
+        let store = Store::open(&path).unwrap();
+        let (entry, client): (Option<String>, Option<String>) = store
+            .lock()
+            .query_row(
+                "SELECT last_seen_entry, last_client FROM key_activity WHERE key_id = 7",
+                &[],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(entry.as_deref(), Some("websocket"));
+        assert_eq!(client.as_deref(), Some("whatplus-agent/9.9.9"));
     }
 }
