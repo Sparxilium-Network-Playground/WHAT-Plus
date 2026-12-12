@@ -2,7 +2,8 @@
 # Interactive setup for a WHAT Plus agent (this deploy directory, Linux):
 #   .env        which folders to read (~/.claude, ~/.codex, ~/.gemini) and the user id to read them as
 #   keys/       a dedicated SSH key for this computer (generated here)
-#   data/       agent.json: server address, verified server fingerprint, upload interval
+#   data/       agent.json: server address (or Cloudflare Tunnel hostname and Access token),
+#               verified server fingerprint, upload interval
 #   builds and starts the agent and waits for the first upload
 #
 # Usage, in this directory, as the user whose usage should be uploaded:
@@ -10,6 +11,10 @@
 #   ./setup.sh upgrade    (after git pull: no questions)
 # Safe to re-run: press Enter to keep existing values.
 set -euo pipefail
+# hidden input turns terminal echo off; turn it back on even after Ctrl+C
+if [ -t 0 ]; then
+  trap 'stty echo' EXIT
+fi
 
 SCRIPT=$(readlink -f "$0")
 cd "$(dirname "$SCRIPT")"
@@ -128,20 +133,64 @@ ok "Image built"
 
 # ---- 3. Server address -------------------------------------------------------
 bold "3/6  Server address"
-echo "  The LAN address of the computer running the WHAT Plus server, e.g. 192.168.1.10."
+echo "  On your network: the LAN address of the computer running the WHAT Plus server,"
+echo "  e.g. 192.168.1.10. Leave the Client ID empty."
+echo "  Over the internet: the server's Cloudflare Tunnel hostname, e.g. whatplus.example.com,"
+echo "  and this computer's Cloudflare Access service token (see docs/REMOTE-AGENT.md)."
 status=$(agent status)
 host=$(value server "$status"); port=$(value port "$status")
+access_id=$(value access_id "$status"); access_token=$(value access_token "$status")
 while true; do
   read -rp "  Server address${host:+ [$host]}: " answer
   answer=${answer:-$host}
-  read -rp "  Port [${port:-33445}]: " p
-  p=${p:-${port:-33445}}
-  if [ -n "$answer" ] && agent server "$answer" "$p" >/dev/null; then
-    host=$answer; port=$p
-    ok "Server: $host:$port"
-    break
+  if [ -z "$answer" ]; then
+    warn "Enter the server address."
+    continue
   fi
-  warn "Enter an address and a port number."
+  if [ -n "$access_id" ]; then
+    read -rp "  Cloudflare Access Client ID [$access_id] (- = none, direct connection): " id
+    id=${id:-$access_id}
+    [ "$id" = - ] && id=
+  else
+    read -rp "  Cloudflare Access Client ID (Enter = none, direct connection): " id
+  fi
+  secret=
+  if [ -n "$id" ]; then
+    if [ "$id" = "$access_id" ] && [ "$access_token" = set ]; then
+      read -rsp "  Client Secret (hidden, Enter = keep the saved one): " secret
+      echo
+    else
+      while [ -z "$secret" ]; do
+        read -rsp "  Client Secret (hidden): " secret
+        echo
+        [ -n "$secret" ] || warn "The Client Secret is required with a Client ID."
+      done
+    fi
+  fi
+  p=
+  if [ -z "$id" ] && [[ $answer != *://* ]]; then
+    read -rp "  Port [${port:-33445}]: " p
+    p=${p:-${port:-33445}}
+  fi
+  if ! agent server "$answer" $p >/dev/null; then
+    warn "Enter an address and a port number."
+    continue
+  fi
+  if [ -z "$id" ]; then
+    [ -z "$access_id" ] || agent access >/dev/null
+  elif [ -n "$secret" ]; then
+    if ! printf '%s\n' "$secret" | agent access "$id" >/dev/null; then
+      secret=
+      warn "Could not save the token; see the message above."
+      continue
+    fi
+  fi
+  secret=
+  status=$(agent status)
+  host=$answer; port=${p:-$port}
+  access_id=$(value access_id "$status"); access_token=$(value access_token "$status")
+  ok "Server: $(value target "$status")"
+  break
 done
 
 # ---- 4. Key ------------------------------------------------------------------
@@ -179,7 +228,7 @@ verify() {
     out=$(agent probe) || { refused_hint; return 1; }
     fp=$(value fingerprint "$out")
     cat <<EOF
-  First connection to $host:$port. Server fingerprint:
+  First connection to $(value target "$(agent status)"). Server fingerprint:
 
       $fp
 

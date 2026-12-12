@@ -16,6 +16,10 @@
 
 ## 1. 伺服器：開啟 WebSocket 入口
 
+**用設定精靈（建議）**：在 `deploy/server/` 執行 `sudo ./setup.sh`（Windows：`.\setup.ps1`），選 **2) Setup**，在第 6 步 **Agents outside your network** 回答 `y` 並貼上第 2 節取得的 Tunnel token。精靈會完成本節的設定、把 token 存到 `.env`，並在 `.env` 設定 `COMPOSE_FILE`，讓之後的 `docker compose` 指令（包括 `upgrade`）自動一起啟動 cloudflared。之後可以直接跳到第 2 節的 Public hostname。
+
+**手動設定**：
+
 在 `deploy/server/config/config.conf` 加上：
 
 ```
@@ -39,11 +43,12 @@ websocket.trustedProxies=172.30.33.0/24
    - Subdomain／Domain：例如 `whatplus.example.com`
    - Service type：**HTTP**
    - URL：`server:33446`
-4. 啟動伺服器時加上 tunnel 設定檔：
+4. 手動設定時，在 `deploy/server/.env` 再加兩行，讓 `docker compose` 自動一起使用 tunnel 設定檔（精靈會自動寫入）：
    ```
-   docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d
+   COMPOSE_PATH_SEPARATOR=:
+   COMPOSE_FILE=docker-compose.yml:docker-compose.tunnel.yml
    ```
-   以後更新、重啟也都要帶這兩個 `-f`。
+   然後 `docker compose up -d --force-recreate`。
 
 ## 3. Cloudflare：用 Access 保護
 
@@ -59,7 +64,9 @@ Action 選成 Allow 時，Cloudflare 會要求瀏覽器登入，來源端會顯�
 
 ## 4. 來源端：設定位址與 token
 
-在來源端的設定畫面（`docker compose exec agent whatplus-agent admin`）選 **Server address**：
+**用設定精靈**：在 `deploy/agent/` 執行 `./setup.sh`（Windows：`.\setup.ps1`），第 3 步 **Server address** 填主機名稱，接著填 Client ID 與 Client Secret（secret 輸入時不顯示，經由標準輸入交給程式，不會出現在命令列）。
+
+**用設定畫面**：在來源端的設定畫面（`docker compose exec agent whatplus-agent admin`）選 **Server address**：
 
 | 欄位 | 填入 |
 |---|---|

@@ -4,6 +4,7 @@
 #   secrets/discord-token
 #   the admin key (from keys/*.pub) and the IP allowlist, stored in the database
 #   ownership and permissions for data/, secrets/ and keys/ (the container runs as uid 10001)
+#   optionally a Cloudflare Tunnel for agents outside the network (.env, docker-compose.tunnel.yml)
 #   builds and starts the service and shows the server fingerprint
 #
 # Usage, in this directory:  sudo ./setup.sh
@@ -103,6 +104,23 @@ while [ "$config_version" -lt "$CONFIG_VERSION" ]; do
   ok "Upgraded $CONFIG to version $config_version"
 done
 
+# ---- Cloudflare Tunnel (optional; docker-compose.tunnel.yml) -------------------
+WS_PORT=33446
+# the network docker-compose.tunnel.yml creates for cloudflared
+TUNNEL_NET=172.30.33.0/24
+# tunnel_on -> exit status 0 when .env makes docker compose include the tunnel file
+tunnel_on() {
+  grep -q '^COMPOSE_FILE=.*docker-compose.tunnel.yml' .env 2>/dev/null
+}
+# set_conf KEY VALUE: sets KEY in config.conf (uncommenting an example line if there is one)
+set_conf() {
+  if grep -q "^#\?$1=" "$CONFIG"; then
+    sed -i "s|^#\?$1=.*|$1=$2|" "$CONFIG"
+  else
+    printf '%s=%s\n' "$1" "$2" >>"$CONFIG"
+  fi
+}
+
 fix_permissions() {
   chown -R "$SERVICE_UID:$SERVICE_UID" data secrets
   chmod 700 data secrets
@@ -110,6 +128,7 @@ fix_permissions() {
   chmod 755 keys
   find keys -type f -exec chmod 644 {} +
   chmod 644 "$CONFIG"
+  [ ! -f .env ] || chmod 600 .env
   ok "data/ and secrets/ belong to uid $SERVICE_UID; keys/ is readable"
 }
 
@@ -125,7 +144,8 @@ if installed; then
     cat <<'EOF'
     1) Upgrade  keep every setting, fix permissions and rebuild/restart the service
                 (run git pull first; this script does not)
-    2) Setup    review or change the time zone, Discord token, admin keys and allowlist
+    2) Setup    review or change the time zone, Discord token, admin keys, allowlist and
+                Cloudflare Tunnel
 EOF
     while [ -z "$MODE" ]; do
       read -rp "  Choose [1]: " choice
@@ -144,7 +164,7 @@ fi
 
 if [ "$MODE" = setup ]; then
 # ---- 1. Time zone ------------------------------------------------------------
-bold "1/6  Time zone"
+bold "1/7  Time zone"
 echo "  Daily / weekly / monthly reports and their periods use this time zone (IANA name)."
 current_tz=$(sed -n 's/^timezone=//p' "$CONFIG")
 while true; do
@@ -159,7 +179,7 @@ sed -i "s|^timezone=.*|timezone=$tz|" "$CONFIG"
 ok "timezone=$tz"
 
 # ---- 2. Discord bot token --------------------------------------------------
-bold "2/6  Discord bot token"
+bold "2/7  Discord bot token"
 cat <<'EOF'
   Where to get it: https://discord.com/developers/applications -> your application -> "Bot"
   -> "Reset Token" -> "Copy". It looks like  MTIz...xyz.Gh1abc.AbCd...  (three parts with dots).
@@ -185,7 +205,7 @@ else
 fi
 
 # ---- 3. Build ----------------------------------------------------------------
-bold "3/6  Building the image  (the first build takes several minutes)"
+bold "3/7  Building the image  (the first build takes several minutes)"
 fix_permissions
 docker compose build
 ok "Image built"
@@ -193,7 +213,7 @@ fingerprint=$(status_value fingerprint)
 ok "Server fingerprint: $fingerprint"
 
 # ---- 4. Admin key ------------------------------------------------------------
-bold "4/6  Admin key  (the Windows client app)"
+bold "4/7  Admin key  (the Windows client app)"
 SSH_DIR=$USER_HOME/.ssh
 cat <<EOF
   The client app logs in with an SSH key (ssh-ed25519). This step lists every public key in
@@ -307,7 +327,7 @@ else
 fi
 
 # ---- 5. Network allowlist ----------------------------------------------------
-bold "5/6  Network allowlist"
+bold "5/7  Network allowlist"
 cat <<'EOF'
   Only computers in these address ranges may connect (checked before the SSH handshake).
   An empty list refuses everything. Examples: 192.168.0.0/16 (every 192.168.x.x),
@@ -346,23 +366,96 @@ fi
 while ask_yes "Add another range?" N; do
   add_range "${last_refused%% *}"
 done
+
+# ---- 6. Agents outside your network (optional) -------------------------------
+bold "6/7  Agents outside your network  (optional, Cloudflare Tunnel)"
+cat <<'MSG'
+  Computers that are not on this network can upload through a Cloudflare Tunnel; no port is
+  opened on your router. Only agent keys can log in that way (the client app stays on this
+  network). Needs a domain on Cloudflare. Every step is described in docs/REMOTE-AGENT.md.
+MSG
+tunnel_default=N
+tunnel_on && tunnel_default=Y
+if ask_yes "Let agents upload through a Cloudflare Tunnel?" $tunnel_default; then
+  set_conf websocket.port "$WS_PORT"
+  set_conf websocket.trustedProxies "$TUNNEL_NET"
+  ok "websocket.port=$WS_PORT, websocket.trustedProxies=$TUNNEL_NET"
+  if grep -qF "$TUNNEL_NET" <<<"$(status_value allowlist)"; then
+    ok "$TUNNEL_NET is in the allowlist"
+  else
+    srv allow "$TUNNEL_NET" >/dev/null && ok "Allowed $TUNNEL_NET (the cloudflared container)"
+  fi
+  tunnel_token=$(sed -n 's/^CF_TUNNEL_TOKEN=//p' .env 2>/dev/null || true)
+  if [ -n "$tunnel_token" ] && ! ask_yes "A tunnel token is already saved. Replace it?" N; then
+    ok "Keeping the existing tunnel token"
+  else
+    cat <<'MSG'
+  Where to get it: Cloudflare dashboard -> Zero Trust -> Networks -> Tunnels -> Create a tunnel
+  -> Cloudflared -> Docker. Copy the long value after --token (it starts with eyJ).
+MSG
+    while true; do
+      tunnel_token=$(read_hidden "Tunnel token (hidden)")
+      if [ -z "$tunnel_token" ]; then
+        warn "The token is required."
+      elif [[ ! $tunnel_token =~ ^[A-Za-z0-9_=.+/-]+$ ]]; then
+        warn "That does not look like a tunnel token (one long word, no spaces)."
+      else
+        [[ $tunnel_token == eyJ* ]] || warn "Tunnel tokens usually start with eyJ; check you copied the whole value."
+        break
+      fi
+    done
+  fi
+  (umask 077 && printf 'COMPOSE_PATH_SEPARATOR=:\nCOMPOSE_FILE=docker-compose.yml:docker-compose.tunnel.yml\nCF_TUNNEL_TOKEN=%s\n' "$tunnel_token" >.env)
+  unset tunnel_token
+  chown "${SUDO_USER:-root}" .env
+  ok "Saved .env (docker compose now also starts cloudflared)"
+  cat <<MSG
+
+  In Cloudflare (details in docs/REMOTE-AGENT.md):
+    1. Tunnel -> Public hostname: your hostname (e.g. whatplus.example.com),
+       service type HTTP, URL server:$WS_PORT
+    2. Access -> Service auth: create one service token per agent computer.
+    3. Access -> Applications -> Self-hosted, the same hostname; policy action "Service Auth",
+       include those service tokens.
+  Then on each agent computer run setup again and enter the hostname and its token.
+MSG
+elif tunnel_on || grep -q '^websocket\.' "$CONFIG"; then
+  sed -i 's/^websocket\./#websocket./' "$CONFIG"
+  [ -f .env ] && sed -i '/^COMPOSE_FILE=/d;/^COMPOSE_PATH_SEPARATOR=/d' .env
+  ok "Turned off: the WebSocket entry is disabled and cloudflared will be removed"
+else
+  ok "Not used"
+fi
 fi # MODE=setup
 
-# ---- 6. Start ----------------------------------------------------------------
+# ---- 7. Start ----------------------------------------------------------------
 if [ "$MODE" = setup ]; then
-  bold "6/6  Starting the service"
+  bold "7/7  Starting the service"
   fix_permissions
   if ! ask_yes "Start (or restart) the service now?" Y; then
     echo
-    echo "  Start it later with:  docker compose up -d --force-recreate"
+    echo "  Start it later with:  docker compose up -d --force-recreate --remove-orphans"
     exit 0
   fi
-  docker compose up -d --force-recreate
+  docker compose up -d --force-recreate --remove-orphans
 else
   bold "Upgrading"
   fix_permissions
-  docker compose up -d --build --force-recreate
+  docker compose up -d --build --force-recreate --remove-orphans
 fi
+
+# check_tunnel: waits up to 30 seconds for cloudflared to connect to Cloudflare
+check_tunnel() {
+  local _
+  for _ in $(seq 1 15); do
+    if docker compose logs --since 2m cloudflared 2>/dev/null | grep -q 'Registered tunnel connection'; then
+      ok "Cloudflare Tunnel connected."
+      return 0
+    fi
+    sleep 2
+  done
+  warn "cloudflared has not connected to Cloudflare yet. Check the token: docker compose logs --tail=20 cloudflared"
+}
 
 printf '  Waiting for the SSH service '
 for _ in $(seq 1 30); do
@@ -376,6 +469,7 @@ for _ in $(seq 1 30); do
     if docker compose logs --since 2m server 2>/dev/null | grep -q 'Discord rejected'; then
       warn "Discord rejected the bot token. Run sudo ./setup.sh again and replace it."
     fi
+    tunnel_on && check_tunnel
     [ "$MODE" = setup ] || exit 0
     cat <<EOF
 
@@ -383,6 +477,7 @@ for _ in $(seq 1 30); do
     - Windows client: connect to $(hostname -I 2>/dev/null | awk '{print $1}') port 33445 with the admin key,
       compare the fingerprint above, then add Discord channels and schedules.
     - Each computer to track: run deploy/agent/setup.sh (Linux) or setup.ps1 (Windows).
+      Outside this network: use the Cloudflare Tunnel hostname (docs/REMOTE-AGENT.md).
     - Settings on this server later:  docker compose exec server whatplus-server admin
 EOF
     exit 0

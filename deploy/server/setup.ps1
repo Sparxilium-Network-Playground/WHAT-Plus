@@ -3,6 +3,7 @@
 #   config\config.conf   created from config.conf.example, upgraded to the current config.version
 #   secrets\discord-token
 #   the admin key (from keys\*.pub) and the IP allowlist, stored in the database
+#   optionally a Cloudflare Tunnel for agents outside the network (.env, docker-compose.tunnel.yml)
 #   builds and starts the service and shows the server fingerprint
 #
 # Usage, in this directory:
@@ -70,13 +71,48 @@ $version = [int]$m.Matches[0].Groups[1].Value
 if ($version -gt $ConfigVersion) { Fail "$Config is version $version, newer than this script understands ($ConfigVersion). Run git pull first." }
 if ($version -lt $ConfigVersion) { Fail "No upgrade step from config.version=$version." }
 
+# ---- Cloudflare Tunnel (optional; docker-compose.tunnel.yml) -------------------
+$WsPort = "33446"
+$TunnelNet = "172.30.33.0/24"   # the network docker-compose.tunnel.yml creates for cloudflared
+function EnvValue($key) {
+    if (-not (Test-Path ".env")) { return "" }
+    $line = Get-Content ".env" | Where-Object { $_ -like "$key=*" } | Select-Object -First 1
+    if ($line) { return $line.Substring($key.Length + 1) } else { return "" }
+}
+function TunnelOn { (EnvValue "COMPOSE_FILE") -like "*docker-compose.tunnel.yml*" }
+# SetConf KEY VALUE: sets KEY in config.conf (uncommenting an example line if there is one)
+function SetConf($key, $value) {
+    $text = (Get-Content $Config -Raw) -replace "`r`n", "`n"
+    $pattern = '(?m)^#?' + [regex]::Escape($key) + '=.*$'
+    if ($text -match $pattern) { $text = $text -replace $pattern, "$key=$value" }
+    else { if (-not $text.EndsWith("`n")) { $text += "`n" }; $text += "$key=$value`n" }
+    Write-Utf8NoBom $Config $text
+}
+function ReadSecret($prompt) {
+    $s = Read-Host $prompt -AsSecureString
+    $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
+    try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
+}
+function CheckTunnel {
+    for ($i = 0; $i -lt 15; $i++) {
+        if (((docker compose logs --since 2m cloudflared) -join "`n") -match 'Registered tunnel connection') {
+            Ok "Cloudflare Tunnel connected."
+            return
+        }
+        Start-Sleep -Seconds 2
+    }
+    Warn "cloudflared has not connected to Cloudflare yet. Check the token: docker compose logs --tail=20 cloudflared"
+}
+
 function Installed { (Test-Path $Token) -and ((Get-Item $Token).Length -gt 0) -and (Test-Path "data\whatplus.db") }
 
 if (Installed) {
     if (-not $Mode) {
         Bold "Existing installation found"
         Write-Host "    1) Upgrade  keep every setting and rebuild/restart the service (run git pull first)"
-        Write-Host "    2) Setup    review or change the time zone, Discord token, admin keys and allowlist"
+        Write-Host "    2) Setup    review or change the time zone, Discord token, admin keys, allowlist and"
+        Write-Host "                Cloudflare Tunnel"
         while (-not $Mode) {
             $c = Read-Host "  Choose [1]"
             switch ($(if ($c) { $c } else { "1" })) { "1" { $Mode = "upgrade" } "2" { $Mode = "setup" } default { Warn "Type 1 or 2." } }
@@ -88,7 +124,7 @@ if (Installed) {
 
 if ($Mode -eq "setup") {
     # ---- 1. Time zone ----------------------------------------------------------
-    Bold "1/6  Time zone"
+    Bold "1/7  Time zone"
     Write-Host "  Daily / weekly / monthly reports and their periods use this time zone (IANA name)."
     $current = ((Select-String -Path $Config -Pattern '^timezone=(.*)$').Matches | Select-Object -First 1).Groups[1].Value
     if (-not $current) { $current = "Asia/Taipei" }
@@ -102,7 +138,7 @@ if ($Mode -eq "setup") {
     Ok "timezone=$tz"
 
     # ---- 2. Discord bot token --------------------------------------------------
-    Bold "2/6  Discord bot token"
+    Bold "2/7  Discord bot token"
     Write-Host '  Where to get it: https://discord.com/developers/applications -> your application -> "Bot"'
     Write-Host '  -> "Reset Token" -> "Copy". It looks like  MTIz...xyz.Gh1abc.AbCd...  (three parts with dots).'
     Write-Host '  Not the Application ID or Public Key from "General Information".'
@@ -125,14 +161,14 @@ if ($Mode -eq "setup") {
     }
 
     # ---- 3. Build --------------------------------------------------------------
-    Bold "3/6  Building the image  (the first build takes several minutes)"
+    Bold "3/7  Building the image  (the first build takes several minutes)"
     docker compose build
     if ($LASTEXITCODE -ne 0) { Fail "docker compose build failed." }
     Ok "Image built"
     Ok "Server fingerprint: $(StatusValue fingerprint)"
 
     # ---- 4. Admin key ----------------------------------------------------------
-    Bold "4/6  Admin key  (the Windows client app)"
+    Bold "4/7  Admin key  (the Windows client app)"
     $SshDir = Join-Path $env:USERPROFILE ".ssh"
     Write-Host "  The client app logs in with an SSH key (ssh-ed25519). This step lists every public key in"
     Write-Host "      $SshDir\   *.pub and authorized_keys (the keys that may log in to this computer)"
@@ -240,7 +276,7 @@ if ($Mode -eq "setup") {
     }
 
     # ---- 5. Network allowlist --------------------------------------------------
-    Bold "5/6  Network allowlist"
+    Bold "5/7  Network allowlist"
     Write-Host "  Only computers in these address ranges may connect (checked before the SSH handshake)."
     Write-Host "  An empty list refuses everything. Examples: 192.168.0.0/16 (every 192.168.x.x),"
     Write-Host "  192.168.1.0/24, 10.0.0.5 (a single computer)."
@@ -267,20 +303,71 @@ if ($Mode -eq "setup") {
         Write-Host "      If that was one of your computers (or an agent on this same Docker host), allow it."
     }
     while (AskYes "Add another range?" "N") { AddRange ($lastRefused -split ' ')[0] }
+    # ---- 6. Agents outside your network (optional) -------------------------------
+    Bold "6/7  Agents outside your network  (optional, Cloudflare Tunnel)"
+    Write-Host "  Computers that are not on this network can upload through a Cloudflare Tunnel; no port is"
+    Write-Host "  opened on your router. Only agent keys can log in that way (the client app stays on this"
+    Write-Host "  network). Needs a domain on Cloudflare. Every step is described in docs/REMOTE-AGENT.md."
+    $tunnelDefault = if (TunnelOn) { "Y" } else { "N" }
+    if (AskYes "Let agents upload through a Cloudflare Tunnel?" $tunnelDefault) {
+        SetConf "websocket.port" $WsPort
+        SetConf "websocket.trustedProxies" $TunnelNet
+        Ok "websocket.port=$WsPort, websocket.trustedProxies=$TunnelNet"
+        if ((StatusValue allowlist) -like "*$TunnelNet*") { Ok "$TunnelNet is in the allowlist" }
+        else {
+            Srv allow $TunnelNet | Out-Null
+            if ($LASTEXITCODE -eq 0) { Ok "Allowed $TunnelNet (the cloudflared container)" }
+        }
+        $tunnelToken = EnvValue "CF_TUNNEL_TOKEN"
+        if ($tunnelToken -and -not (AskYes "A tunnel token is already saved. Replace it?" "N")) {
+            Ok "Keeping the existing tunnel token"
+        } else {
+            Write-Host "  Where to get it: Cloudflare dashboard -> Zero Trust -> Networks -> Tunnels -> Create a tunnel"
+            Write-Host "  -> Cloudflared -> Docker. Copy the long value after --token (it starts with eyJ)."
+            while ($true) {
+                $tunnelToken = ReadSecret "  Tunnel token (hidden)"
+                if (-not $tunnelToken) { Warn "The token is required." }
+                elseif ($tunnelToken -notmatch '^[A-Za-z0-9_=.+/-]+$') { Warn "That does not look like a tunnel token (one long word, no spaces)." }
+                else {
+                    if (-not $tunnelToken.StartsWith("eyJ")) { Warn "Tunnel tokens usually start with eyJ; check you copied the whole value." }
+                    break
+                }
+            }
+        }
+        Write-Utf8NoBom ".env" "COMPOSE_PATH_SEPARATOR=:`nCOMPOSE_FILE=docker-compose.yml:docker-compose.tunnel.yml`nCF_TUNNEL_TOKEN=$tunnelToken`n"
+        $tunnelToken = $null
+        Ok "Saved .env (docker compose now also starts cloudflared)"
+        Write-Host ""
+        Write-Host "  In Cloudflare (details in docs/REMOTE-AGENT.md):"
+        Write-Host "    1. Tunnel -> Public hostname: your hostname (e.g. whatplus.example.com),"
+        Write-Host "       service type HTTP, URL server:$WsPort"
+        Write-Host "    2. Access -> Service auth: create one service token per agent computer."
+        Write-Host "    3. Access -> Applications -> Self-hosted, the same hostname; policy action `"Service Auth`","
+        Write-Host "       include those service tokens."
+        Write-Host "  Then on each agent computer run setup again and enter the hostname and its token."
+    } elseif ((TunnelOn) -or (Select-String -Path $Config -Pattern '^websocket\.' -Quiet)) {
+        $text = ((Get-Content $Config -Raw) -replace "`r`n", "`n") -replace '(?m)^websocket\.', '#websocket.'
+        Write-Utf8NoBom $Config $text
+        if (Test-Path ".env") {
+            $kept = @(Get-Content ".env" | Where-Object { $_ -notmatch '^(COMPOSE_FILE|COMPOSE_PATH_SEPARATOR)=' })
+            Write-Utf8NoBom ".env" (($kept -join "`n") + "`n")
+        }
+        Ok "Turned off: the WebSocket entry is disabled and cloudflared will be removed"
+    } else { Ok "Not used" }
 }
 
-# ---- 6. Start ------------------------------------------------------------------
+# ---- 7. Start ------------------------------------------------------------------
 if ($Mode -eq "setup") {
-    Bold "6/6  Starting the service"
+    Bold "7/7  Starting the service"
     if (-not (AskYes "Start (or restart) the service now?" "Y")) {
         Write-Host ""
-        Write-Host "  Start it later with:  docker compose up -d --force-recreate"
+        Write-Host "  Start it later with:  docker compose up -d --force-recreate --remove-orphans"
         exit 0
     }
-    docker compose up -d --force-recreate
+    docker compose up -d --force-recreate --remove-orphans
 } else {
     Bold "Upgrading"
-    docker compose up -d --build --force-recreate
+    docker compose up -d --build --force-recreate --remove-orphans
 }
 if ($LASTEXITCODE -ne 0) { Fail "docker compose failed." }
 
@@ -295,12 +382,14 @@ for ($i = 0; $i -lt 30; $i++) {
         Write-Host ""
         Write-Host "      $(StatusValue fingerprint)"
         if ($logs -match 'Discord rejected') { Warn "Discord rejected the bot token. Run this script again and replace it." }
+        if (TunnelOn) { CheckTunnel }
         if ($Mode -ne "setup") { exit 0 }
         Write-Host ""
         Write-Host "  Next:"
         Write-Host "    - Windows client: connect to $(LanAddress) port 33445 with the admin key,"
         Write-Host "      compare the fingerprint above, then add Discord channels and schedules."
         Write-Host "    - Each computer to track: run deploy\agent\setup.ps1 (Windows) or setup.sh (Linux)."
+        Write-Host "      Outside this network: use the Cloudflare Tunnel hostname (docs/REMOTE-AGENT.md)."
         Write-Host "    - Settings on this server later:  docker compose exec server whatplus-server admin"
         exit 0
     }

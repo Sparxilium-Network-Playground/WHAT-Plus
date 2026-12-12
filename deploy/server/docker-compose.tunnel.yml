@@ -1,9 +1,10 @@
 # Optional: Cloudflare Tunnel for agents outside your network (see docs/REMOTE-AGENT.md).
-#
-#   docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d
+# setup.sh / setup.ps1 (step 6) sets everything below up.
 #
 # Needs in this directory:
-#   .env                 CF_TUNNEL_TOKEN=...   (the tunnel token from Cloudflare; not tracked by git)
+#   .env                 COMPOSE_PATH_SEPARATOR=:
+#                        COMPOSE_FILE=docker-compose.yml:docker-compose.tunnel.yml
+#                        CF_TUNNEL_TOKEN=...   (the tunnel token from Cloudflare; not tracked by git)
 #   config/config.conf   websocket.port=33446
 #                        websocket.trustedProxies=172.30.33.0/24
 # and 172.30.33.0/24 in the IP allowlist (admin TUI > Network allowlist).

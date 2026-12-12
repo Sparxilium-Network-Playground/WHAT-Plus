@@ -3,7 +3,7 @@
 //! 輸出是給腳本解析的 `key=value`，錯誤印到 stderr。結束代碼：
 //! 0 成功、1 錯誤、3 伺服器拒絕這把金鑰、4 這把金鑰是 admin、5 伺服器指紋改變。
 //!
-//! - `setup status`                → `server=`、`port=`、`target=`、`access_token=`、`key=`、`public_key=`、
+//! - `setup status`                → `server=`、`port=`、`target=`、`access_id=`、`access_token=`、`key=`、`public_key=`、
 //!   `fingerprint=`、`interval=`
 //! - `setup server <host> [port]`  → 換伺服器時清除已確認的指紋；host 可以是 `wss://` 網址
 //! - `setup access [client-id]`    → 從 stdin 讀一行 client secret（不放在命令列）；不給 id 就清除
@@ -61,6 +61,7 @@ fn status(paths: &Paths) -> Result<()> {
     println!("server={}", cfg.server_host);
     println!("port={}", cfg.server_port);
     println!("target={}", cfg.target());
+    println!("access_id={}", cfg.access_client_id);
     println!(
         "access_token={}",
         if cfg.access_client_id.is_empty() { "none" } else { "set" }

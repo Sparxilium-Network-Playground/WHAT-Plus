@@ -2,7 +2,8 @@
 # Same steps as setup.sh:
 #   .env        which folders to read (%USERPROFILE%\.claude, .codex, .gemini)
 #   keys\       a dedicated SSH key for this computer (generated here)
-#   data\       agent.json: server address, verified server fingerprint, upload interval
+#   data\       agent.json: server address (or Cloudflare Tunnel hostname and Access token),
+#               verified server fingerprint, upload interval
 #   builds and starts the agent and waits for the first upload
 #
 # Usage, in this directory:
@@ -91,23 +92,70 @@ Ok "Image built"
 
 # ---- 3. Server address ---------------------------------------------------------
 Bold "3/6  Server address"
-Write-Host "  The LAN address of the computer running the WHAT Plus server, e.g. 192.168.1.10."
+Write-Host "  On your network: the LAN address of the computer running the WHAT Plus server,"
+Write-Host "  e.g. 192.168.1.10. Leave the Client ID empty."
 Write-Host "  If the server runs on THIS computer in Docker Desktop, use host.docker.internal."
+Write-Host "  Over the internet: the server's Cloudflare Tunnel hostname, e.g. whatplus.example.com,"
+Write-Host "  and this computer's Cloudflare Access service token (see docs/REMOTE-AGENT.md)."
+function ReadSecret($prompt) {
+    $s = Read-Host $prompt -AsSecureString
+    $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
+    try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
+}
 $status = Agent status
 $hostName = Value server $status
 $port = Value port $status
 if (-not $port) { $port = "33445" }
+$accessId = Value access_id $status
+$accessToken = Value access_token $status
 while ($true) {
     $prompt = if ($hostName) { "  Server address [$hostName]" } else { "  Server address" }
     $a = Read-Host $prompt
     if (-not $a) { $a = $hostName }
-    $p = Read-Host "  Port [$port]"
-    if (-not $p) { $p = $port }
-    if ($a) {
-        Agent server $a $p | Out-Null
-        if ($LASTEXITCODE -eq 0) { $hostName = $a; $port = $p; Ok "Server: ${hostName}:$port"; break }
+    if (-not $a) { Warn "Enter the server address."; continue }
+    if ($accessId) {
+        $id = Read-Host "  Cloudflare Access Client ID [$accessId] (- = none, direct connection)"
+        if (-not $id) { $id = $accessId }
+        if ($id -eq "-") { $id = "" }
+    } else {
+        $id = Read-Host "  Cloudflare Access Client ID (Enter = none, direct connection)"
     }
-    Warn "Enter an address and a port number."
+    $secret = ""
+    if ($id) {
+        if ($id -eq $accessId -and $accessToken -eq "set") {
+            $secret = ReadSecret "  Client Secret (hidden, Enter = keep the saved one)"
+        } else {
+            while (-not $secret) {
+                $secret = ReadSecret "  Client Secret (hidden)"
+                if (-not $secret) { Warn "The Client Secret is required with a Client ID." }
+            }
+        }
+    }
+    $p = ""
+    if (-not $id -and $a -notmatch '://') {
+        $p = Read-Host "  Port [$port]"
+        if (-not $p) { $p = $port }
+    }
+    if ($p) { Agent server $a $p | Out-Null } else { Agent server $a | Out-Null }
+    if ($LASTEXITCODE -ne 0) { Warn "Enter an address and a port number."; continue }
+    if (-not $id) {
+        if ($accessId) { Agent access | Out-Null }
+    } elseif ($secret) {
+        # The secret goes through standard input, not the command line.
+        $secret | docker compose --progress quiet run --rm -T agent setup access $id | Out-Null
+        $saved = $LASTEXITCODE
+        $secret = $null
+        if ($saved -ne 0) { Warn "Could not save the token; see the message above."; continue }
+    }
+    $secret = $null
+    $status = Agent status
+    $hostName = $a
+    if ($p) { $port = $p }
+    $accessId = Value access_id $status
+    $accessToken = Value access_token $status
+    Ok "Server: $(Value target $status)"
+    break
 }
 
 # ---- 4. Key --------------------------------------------------------------------
@@ -140,7 +188,7 @@ function Verify {
         $probe = Agent probe
         if ($LASTEXITCODE -ne 0) { RefusedHint; return $false }
         $fp = Value fingerprint $probe
-        Write-Host "  First connection to ${hostName}:$port. Server fingerprint:"
+        Write-Host "  First connection to $(Value target (Agent status)). Server fingerprint:"
         Write-Host ""
         Write-Host "      $fp"
         Write-Host ""

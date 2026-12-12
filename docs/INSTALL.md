@@ -83,7 +83,8 @@ scp $env:USERPROFILE\.ssh\whatplus_admin.pub user@192.168.1.10:~/WHAT-Plus/deplo
 | 3. Building the image | 不用輸入。第一次建置需要幾分鐘，完成後會顯示伺服器的**指紋**（`SHA256:...`） |
 | 4. Admin key | 精靈會列出 `deploy/server/keys/` 與執行精靈的帳號 `~/.ssh/` 裡所有 `*.pub` 與 `authorized_keys` 的公鑰。**一個檔案有多把公鑰時逐把列出**（例如 `team.pub:2` 是那個檔案的第 2 行），輸入編號選擇管理客戶端用的那一把，再取個名字（預設是公鑰的註解）。選的金鑰在 `authorized_keys` 裡時，精靈會提醒它也是 SSH 登入用的金鑰並再確認一次。從 `~/.ssh` 選的公鑰會複製一份到 `keys/`（只有公鑰，不會讀取或複製私鑰）。已註冊的金鑰與不支援的類型（例如 `ssh-rsa`）會列出但不能選 |
 | 5. Network allowlist | 允許連線的區網範圍。精靈會依伺服器的 IP 建議一個範圍（例如 `192.168.0.0/16` 代表所有 `192.168.x.x`），按 Enter 接受，或輸入更小的範圍，例如 `192.168.1.0/24` 或單一電腦 `192.168.1.20` |
-| 6. Starting the service | 按 Enter 啟動。看到 `OK  The service is running.` 和伺服器指紋就完成了 |
+| 6. Agents outside your network | 選用。要讓不在區網的電腦經由 Cloudflare Tunnel 上傳時回答 `y`，再貼上 Tunnel token（輸入時不顯示）。精靈會開啟 WebSocket 入口、把 cloudflared 的網路加入白名單，並把 token 存到 `.env`。之後的 `docker compose` 指令會自動一起啟動 cloudflared。Cloudflare 那邊的設定見 [REMOTE-AGENT.md](REMOTE-AGENT.md)。不需要就按 Enter；已開啟時回答 `n` 會關閉 |
+| 7. Starting the service | 按 Enter 啟動。看到 `OK  The service is running.` 和伺服器指紋就完成了。開啟了 Cloudflare Tunnel 時，還會等 cloudflared 連上 Cloudflare（`OK  Cloudflare Tunnel connected.`） |
 
 **請記下最後顯示的伺服器指紋**，之後管理客戶端與每台來源端第一次連線時都要比對。忘記的話，再執行一次精靈或開啟[伺服器設定畫面](SERVER-TUI.md)都會顯示。
 
@@ -133,7 +134,7 @@ cargo build --release -p whatplus-client
 |---|---|
 | 1. Usage folders | Claude Code、Codex、Antigravity 的資料夾，預設是家目錄下的 `.claude`、`.codex`、`.gemini`，按 Enter 接受。資料夾以**唯讀**方式掛載；不存在的工具用量會是 0 |
 | 2. Building the image | 不用輸入。第一次建置需要幾分鐘 |
-| 3. Server address | 伺服器的區網位址，例如 `192.168.1.10`；port 按 Enter 使用 `33445`。伺服器和來源端在**同一台** Docker Desktop 上時填 `host.docker.internal` |
+| 3. Server address | 伺服器的區網位址，例如 `192.168.1.10`；Client ID 按 Enter 留空；port 按 Enter 使用 `33445`。伺服器和來源端在**同一台** Docker Desktop 上時填 `host.docker.internal`。不在區網時填 Cloudflare Tunnel 的主機名稱，再填這台電腦的 Access service token（Client ID 與 Client Secret，secret 輸入時不顯示），見 [REMOTE-AGENT.md](REMOTE-AGENT.md)。已設定過 token 時，Client ID 輸入 `-` 會清除 token，改回區網直接連線 |
 | 4. Key for this computer | 不用輸入。精靈會產生這台電腦專用的金鑰並顯示**公鑰**（`ssh-ed25519 ...`）。到管理客戶端的**來源機器**頁，把這一行貼上並新增，完成後回到精靈按 Enter |
 | 5. Verify the server | 精靈顯示伺服器指紋，與步驟 3 記下的**完全相同**才回答 `y`。接著會測試登入，看到 `Logged in as "..."` 就成功了 |
 | 6. Upload interval and start | 上傳間隔（分鐘），按 Enter 使用 10 分鐘。精靈會列出在這台電腦找到的紀錄數，啟動後等待第一次上傳完成 |
@@ -172,7 +173,7 @@ git pull && sudo ./setup.sh
 已經安裝過的話，精靈第一步會出現兩個選項：
 
 - **1) Upgrade**（直接按 Enter）：不問任何問題，保留所有設定。它會把 `config/config.conf` 升級到新版格式、修正檔案權限，然後重新建置並重啟服務。
-- **2) Setup**：重新走一次時區、Token、管理金鑰與白名單的設定。
+- **2) Setup**：重新走一次時區、Token、管理金鑰、白名單與 Cloudflare Tunnel 的設定。
 
 精靈**不會**幫你執行 `git pull`，記得先拉新版。想完全不用互動可以直接執行 `sudo ./setup.sh upgrade`（Windows：`.\setup.ps1 upgrade`）。
 
