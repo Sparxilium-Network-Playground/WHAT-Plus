@@ -43,6 +43,8 @@ export component PricingPage inherits PageFrame {
                     text: row.value;
                     color: Theme.text;
                     wrap: word-wrap;
+                    // 換行時也要算進第二行的高度，否則最後一列會被切掉。
+                    min-height: self.preferred-height;
                 }
             }
         }
