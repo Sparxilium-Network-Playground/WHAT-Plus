@@ -62,7 +62,7 @@ pub struct ConnectOptions {
     pub key: Arc<PrivateKey>,
     /// 已確認的伺服器指紋；`None` 表示第一次連線。
     pub known_fingerprint: Option<String>,
-    /// 給伺服器 log 用的用戶端名稱，例如 `whatplus-agent/0.2.12`。
+    /// 給伺服器 log 用的用戶端名稱，例如 `whatplus-agent/0.2.13`。
     pub client_name: String,
 }
 
