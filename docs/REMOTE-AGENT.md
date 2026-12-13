@@ -39,10 +39,18 @@ websocket.trustedProxies=172.30.33.0/24
    ```
    CF_TUNNEL_TOKEN=eyJh...
    ```
-3. **Public hostname**：
-   - Subdomain／Domain：例如 `whatplus.example.com`
-   - Service type：**HTTP**
-   - URL：`server:33446`
+3. **Public hostname**（新增主機名稱的畫面）：
+   | 欄位 | 填什麼 |
+   |---|---|
+   | Subdomain／Domain | 例如 `whatplus.example.com` |
+   | 路徑（Path） | **留空** |
+   | 服務 URL（Service URL） | **`http://server:33446`** |
+
+   舊版控制台把服務分成兩欄：Service type 選 **HTTP**，URL 填 `server:33446`。
+
+   - 要用 `http://`：HTTPS 在 Cloudflare 端就結束了，入口只收一般 HTTP（內容仍有 SSH 加密）。不要選 `https://` 或 `tcp://`。
+   - `server` 是 compose 裡伺服器容器的名稱，cloudflared 在同一個 Docker 網路裡用名稱就能連到。不要填 `localhost`，那會指向 cloudflared 容器自己。
+   - 在 `config.conf` 改過 `websocket.port` 時，`33446` 要跟著改。
 4. 手動設定時，在 `deploy/server/.env` 再加兩行，讓 `docker compose` 自動一起使用 tunnel 設定檔（精靈會自動寫入）：
    ```
    COMPOSE_PATH_SEPARATOR=:
@@ -118,5 +126,5 @@ Client Secret 從標準輸入讀，不放在命令列，避免留在 shell 歷�
 |---|---|
 | `HTTP 403: the tunnel rejected the request` | Client ID／Secret 錯誤、token 已過期或被撤銷，或 Application 的 policy 沒有包含這個 token |
 | `HTTP 302: the tunnel redirected to a login page` | 沒有設定 token，或 policy 的 Action 不是 **Service Auth** |
-| `HTTP 502: the tunnel could not reach the server` | cloudflared 連不到伺服器，或伺服器拒絕了它：確認 `websocket.port` 已設定、伺服器已重啟、Public hostname 的 URL 是 `server:33446`，以及 `172.30.33.0/24` 在 IP 白名單內（被拒絕時伺服器 Admin TUI 的 System status 會顯示最近被拒絕的位址） |
+| `HTTP 502: the tunnel could not reach the server` | cloudflared 連不到伺服器，或伺服器拒絕了它：確認 `websocket.port` 已設定、伺服器已重啟、Public hostname 的服務 URL 是 `http://server:33446`，以及 `172.30.33.0/24` 在 IP 白名單內（被拒絕時伺服器 Admin TUI 的 System status 會顯示最近被拒絕的位址） |
 | `The server rejected this key` | 金鑰沒有註冊、被停用，或這是 admin 金鑰 |

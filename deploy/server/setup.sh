@@ -413,7 +413,8 @@ MSG
 
   In Cloudflare (details in docs/REMOTE-AGENT.md):
     1. Tunnel -> Public hostname: your hostname (e.g. whatplus.example.com),
-       service type HTTP, URL server:$WS_PORT
+       path empty, service URL http://server:$WS_PORT
+       (older dashboard: service type HTTP, URL server:$WS_PORT)
     2. Access -> Service auth: create one service token per agent computer.
     3. Access -> Applications -> Self-hosted, the same hostname; policy action "Service Auth",
        include those service tokens.
