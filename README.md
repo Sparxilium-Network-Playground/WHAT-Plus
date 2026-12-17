@@ -1,6 +1,6 @@
 # WHAT Plus
 
-> 最後修改：2026-12-03
+> 最後修改：2026-12-03 ｜ 基於 commit：`dd057c8`
 
 把多台電腦上 **Claude Code**、**OpenAI Codex**、**Google Antigravity** 的 token 用量與預估費用集中起來，依排程把報告發到 Discord。
 
