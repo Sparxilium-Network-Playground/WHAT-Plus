@@ -58,6 +58,7 @@ pub async fn run(paths: Paths) {
                 }
             }
             save(&paths, &state);
+            crate::memory::release_free_memory();
         }
         tokio::time::sleep(CHECK).await;
         waited = waited.saturating_add(CHECK);

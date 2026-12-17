@@ -7,6 +7,7 @@
 mod collect;
 mod config;
 mod daemon;
+mod memory;
 mod setup_cli;
 mod snapshot;
 mod tui;

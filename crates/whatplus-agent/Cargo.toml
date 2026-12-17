@@ -26,3 +26,7 @@ tracing-subscriber.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+
+# 上傳完把 glibc 留著的閒置記憶體還給系統（memory.rs）。
+[target.'cfg(all(target_os = "linux", target_env = "gnu"))'.dependencies]
+libc = "0.2"
