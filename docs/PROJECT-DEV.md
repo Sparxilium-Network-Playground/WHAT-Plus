@@ -71,6 +71,7 @@ whatplus-client ──Status/Schedules/...─────┘  ▲
 - `config`：`agent.json` 以 0600 寫入（含 Access token）。`Host` 是網址或設定了 `access_client_id` 時經由 WebSocket 連線（`AgentConfig::tunnel`）。
 - `setup_cli`：`whatplus-agent setup status|server|access|key|probe|trust|interval|sources`，給設定精靈呼叫。`access <client-id>` 從 stdin 讀 client secret。`trust` 的結束代碼：0 成功、3 金鑰被拒、4 是 admin 金鑰、5 指紋改變。
 - 記憶體：image 設定 `WHAT_SOURCES_SINGLE_THREAD=1`，ccusage 一次只讀一個日誌檔。預設每個 CPU 核心同時讀入一整個檔案，100 MB 以上的 Claude 日誌會讓峰值到 840 MB，超過 `mem_limit: 512m` 被 OOM kill；單執行緒約 160 MB。
+  ccusage 用 `fs::read` 一次讀入整個檔案，所以單執行緒的峰值約等於「最大的單一日誌檔＋100 MB」。實測一個 419 MB 的 Claude 對話檔讓峰值到 514 MB，超過 512m 後每次讀取都被 OOM kill（容器每十幾秒重啟、沒有任何記錄），因此 `mem_limit` 調為 1536m。
 
 ### 客戶端（`whatplus-client`）
 
