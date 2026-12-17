@@ -211,7 +211,7 @@ git pull && ./setup.sh upgrade
 伺服器重新安裝後（`data/` 被清除）會產生新的指紋。確認是自己重裝的，才在客戶端的連線頁按「忘記」、在來源端精靈重新輸入伺服器位址，然後重新比對。否則**不要連線**，可能有人在攔截。
 
 **來源端容器每隔十幾秒就重啟、沒有任何記錄**
-多半是記憶體不足被系統強制結束（OOM）。讀取 Claude Code 紀錄時會一次讀入整個對話檔，很大的對話檔（幾百 MB）會讓記憶體超過上限。執行 `docker events --since 5m --until 0s --filter container=agent-agent-1 --filter event=oom`，有列出 `oom` 就是這個原因（容器剛重啟時 `docker inspect` 的 `OOMKilled` 會變回 `false`，不能用來判斷）。0.2.14 起上限是 1536 MB；還是不夠時，把 `docker-compose.yml` 的 `mem_limit` 再調高，然後 `docker compose up -d`。
+多半是記憶體不足被系統強制結束（OOM）。讀取 Claude Code 紀錄時會一次讀入整個對話檔，很大的對話檔（幾百 MB）會讓記憶體超過上限。執行 `docker events --since 5m --until 0s --filter container=agent-agent-1 --filter event=oom`，有列出 `oom` 就是這個原因（容器剛重啟時 `docker inspect` 的 `OOMKilled` 會變回 `false`，不能用來判斷）。0.2.14 起上限是 2048 MB；還是不夠時，把 `docker-compose.yml` 的 `mem_limit` 再調高，然後 `docker compose up -d`。
 
 **某個工具的用量是 0**
 來源端精靈第 6 步會列出每個工具找到的紀錄數與資料夾。顯示 `-` 或 0 時，確認第 1 步的資料夾路徑正確；也可以在[來源端設定畫面](AGENT-TUI.md)選 **Show local usage sources** 檢查。

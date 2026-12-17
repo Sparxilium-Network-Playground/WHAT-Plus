@@ -26,5 +26,5 @@ services:
     # ccusage reads each Claude Code log file whole: peak memory is about the largest file
     # (sessions of several hundred MB exist) plus ~100 MB. Raise this if the container
     # restarts every few seconds ("docker inspect" shows OOMKilled=true).
-    mem_limit: 1536m
+    mem_limit: 2048m
     restart: unless-stopped
