@@ -395,12 +395,24 @@ if ask_yes "Let agents upload through a Cloudflare Tunnel?" $tunnel_default; the
 MSG
     while true; do
       tunnel_token=$(read_hidden "Tunnel token (hidden)")
+      # The whole "docker run ... --token eyJ..." command pasted: keep only the token.
+      if [[ $tunnel_token =~ [[:space:]] ]]; then
+        for word in $tunnel_token; do
+          [[ $word == eyJ* ]] && { tunnel_token=$word; break; }
+        done
+      fi
       if [ -z "$tunnel_token" ]; then
         warn "The token is required."
       elif [[ ! $tunnel_token =~ ^[A-Za-z0-9_=.+/-]+$ ]]; then
         warn "That does not look like a tunnel token (one long word, no spaces)."
+      elif [[ $tunnel_token == *.access ]]; then
+        warn "That is an Access service token Client ID (it goes on agent computers), not the tunnel token."
+      elif [[ $tunnel_token =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
+        warn "That is the tunnel ID, not the token. Copy the long value after --token."
+      elif [[ $tunnel_token != eyJ* ]]; then
+        warn "Tunnel tokens start with eyJ; this one does not (${#tunnel_token} characters)."
+        ask_yes "Use it anyway?" N && break
       else
-        [[ $tunnel_token == eyJ* ]] || warn "Tunnel tokens usually start with eyJ; check you copied the whole value."
         break
       fi
     done
@@ -455,7 +467,12 @@ check_tunnel() {
     fi
     sleep 2
   done
-  warn "cloudflared has not connected to Cloudflare yet. Check the token: docker compose logs --tail=20 cloudflared"
+  warn "cloudflared has not connected to Cloudflare yet. Its last log lines:"
+  docker compose logs --no-log-prefix --tail=8 cloudflared 2>&1 | sed 's/^/      /'
+  cat <<MSG
+  "Unauthorized" or "invalid token" means the token is wrong: run setup again, step 6, and
+  replace it. Full log:  cd $PWD && sudo docker compose logs --tail=40 cloudflared
+MSG
 }
 
 printf '  Waiting for the SSH service '

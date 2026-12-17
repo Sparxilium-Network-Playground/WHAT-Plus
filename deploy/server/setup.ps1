@@ -102,7 +102,10 @@ function CheckTunnel {
         }
         Start-Sleep -Seconds 2
     }
-    Warn "cloudflared has not connected to Cloudflare yet. Check the token: docker compose logs --tail=20 cloudflared"
+    Warn "cloudflared has not connected to Cloudflare yet. Its last log lines:"
+    docker compose logs --no-log-prefix --tail=8 cloudflared 2>&1 | ForEach-Object { "      $_" }
+    Write-Host "  `"Unauthorized`" or `"invalid token`" means the token is wrong: run setup again, step 6, and"
+    Write-Host "  replace it. Full log:  cd `"$PWD`"; docker compose logs --tail=40 cloudflared"
 }
 
 function Installed { (Test-Path $Token) -and ((Get-Item $Token).Length -gt 0) -and (Test-Path "data\whatplus.db") }
@@ -326,12 +329,20 @@ if ($Mode -eq "setup") {
             Write-Host "  -> Cloudflared -> Docker. Copy the long value after --token (it starts with eyJ)."
             while ($true) {
                 $tunnelToken = ReadSecret "  Tunnel token (hidden)"
+                # The whole "docker run ... --token eyJ..." command pasted: keep only the token.
+                if ($tunnelToken -match '\s') {
+                    $word = $tunnelToken -split '\s+' | Where-Object { $_.StartsWith("eyJ") } | Select-Object -First 1
+                    if ($word) { $tunnelToken = $word }
+                }
                 if (-not $tunnelToken) { Warn "The token is required." }
                 elseif ($tunnelToken -notmatch '^[A-Za-z0-9_=.+/-]+$') { Warn "That does not look like a tunnel token (one long word, no spaces)." }
-                else {
-                    if (-not $tunnelToken.StartsWith("eyJ")) { Warn "Tunnel tokens usually start with eyJ; check you copied the whole value." }
-                    break
+                elseif ($tunnelToken.EndsWith(".access")) { Warn "That is an Access service token Client ID (it goes on agent computers), not the tunnel token." }
+                elseif ($tunnelToken -match '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$') { Warn "That is the tunnel ID, not the token. Copy the long value after --token." }
+                elseif (-not $tunnelToken.StartsWith("eyJ")) {
+                    Warn "Tunnel tokens start with eyJ; this one does not ($($tunnelToken.Length) characters)."
+                    if (AskYes "Use it anyway?" "N") { break }
                 }
+                else { break }
             }
         }
         Write-Utf8NoBom ".env" "COMPOSE_PATH_SEPARATOR=:`nCOMPOSE_FILE=docker-compose.yml:docker-compose.tunnel.yml`nCF_TUNNEL_TOKEN=$tunnelToken`n"
