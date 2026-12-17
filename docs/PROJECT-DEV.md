@@ -1,8 +1,8 @@
 # 開發說明
 
-> 最後修改：2026-11-29
+> 最後修改：2026-12-17 ｜ 基於 commit：`e921f47`
 
-使用者文件：[INSTALL.md](INSTALL.md)（安裝、更新、常見問題）、[CLIENT-GUIDE.md](CLIENT-GUIDE.md)、[SERVER-TUI.md](SERVER-TUI.md)、[AGENT-TUI.md](AGENT-TUI.md)。原始設計草案見 [DESIGN.md](DESIGN.md)。
+使用者文件：[INSTALL.md](INSTALL.md)（安裝、更新、常見問題）、[CLIENT-GUIDE.md](CLIENT-GUIDE.md)、[SERVER-TUI.md](SERVER-TUI.md)、[AGENT-TUI.md](AGENT-TUI.md)、[REMOTE-AGENT.md](REMOTE-AGENT.md)。
 
 修改設定精靈、TUI 或客戶端畫面時，要同步更新對應的使用者文件。
 
@@ -70,8 +70,7 @@ whatplus-client ──Status/Schedules/...─────┘  ▲
 - `tui/`：Server address、Private key（掃描或產生）、Verify server（TOFU）、Upload interval、Upload now、Re-send all、Show local usage sources。
 - `config`：`agent.json` 以 0600 寫入（含 Access token）。`Host` 是網址或設定了 `access_client_id` 時經由 WebSocket 連線（`AgentConfig::tunnel`）。
 - `setup_cli`：`whatplus-agent setup status|server|access|key|probe|trust|interval|sources`，給設定精靈呼叫。`access <client-id>` 從 stdin 讀 client secret。`trust` 的結束代碼：0 成功、3 金鑰被拒、4 是 admin 金鑰、5 指紋改變。
-- 記憶體：image 設定 `WHAT_SOURCES_SINGLE_THREAD=1`，ccusage 一次只讀一個日誌檔。預設每個 CPU 核心同時讀入一整個檔案，100 MB 以上的 Claude 日誌會讓峰值到 840 MB，超過 `mem_limit: 512m` 被 OOM kill；單執行緒約 160 MB。
-  ccusage 用 `fs::read` 一次讀入整個檔案，所以單執行緒的峰值約等於「最大的單一日誌檔＋100 MB」。實測一個 419 MB 的 Claude 對話檔讓峰值到 514 MB，超過 512m 後每次讀取都被 OOM kill（容器每十幾秒重啟、沒有任何記錄），因此 `mem_limit` 調為 2048m。
+- 記憶體：image 設定 `WHAT_SOURCES_SINGLE_THREAD=1`，ccusage 一次只讀一個日誌檔（預設每個 CPU 核心同時讀入一整個檔案，峰值可超過 1 GB）。ccusage 用 `fs::read` 一次讀入整個檔案，所以峰值約等於「最大的單一日誌檔＋100 MB」；compose 的 `mem_limit` 是 2048m。`memory.rs` 在每次上傳後呼叫 `malloc_trim(0)`（只在 Linux glibc），把 glibc 留著的閒置堆積還給系統。判斷實際用量看容器內 `/proc/1/status` 的 `VmRSS`；`docker stats` 含檔案快取。
 
 ### 客戶端（`whatplus-client`）
 
@@ -160,22 +159,3 @@ Schema 版本 3 新增 `key_activity.last_seen_entry` 與 `last_client`（`add_c
 - Cloudflare Tunnel（伺服器第 6 步）：開啟時改 `config.conf` 的 `websocket.*`、白名單加入 `172.30.33.0/24`，並寫 `.env`（`COMPOSE_PATH_SEPARATOR=:`、`COMPOSE_FILE=docker-compose.yml:docker-compose.tunnel.yml`、`CF_TUNNEL_TOKEN`），所以之後所有 `docker compose` 指令都包含 cloudflared；關閉時把 `websocket.*` 註解掉、刪掉 `COMPOSE_*`，`up` 一律帶 `--remove-orphans` 移除 cloudflared。來源端第 3 步的 Client Secret 經由 stdin 交給 `setup access`，不放在命令列。
 - PowerShell 5.1：不要對原生指令用 `2>$null`／`*>`（`$ErrorActionPreference = "Stop"` 時會變成例外），改用 `cmd /c "... >nul 2>&1"`。
 - 測試精靈時可以用管線餵答案，但 `Read-Host -AsSecureString` 不讀管線（先建立 `secrets/discord-token`，回答不替換）。
-
-## 驗證紀錄（2026-11-13）
-
-**伺服器計價（2026-11-29）**
-
-- 本機三種工具的日誌改走新路徑（未計價紀錄＋`PricingTable::price`）後，每日費用與舊版（來源端計價）逐日完全相同。過程中發現 ccusage 只接受固定 3 位小數秒的時間字串，已改為固定格式並加測試。
-- 原生伺服器（Windows，不經 Docker）端到端：上傳 18,682 筆真實紀錄，全部由伺服器計價；2026-10（Asia/Taipei）總計 $249.62，與本機計算相同。「立即更新」實際下載 LiteLLM 價格表（4,964 個模型），重新計算 18,682 筆；重啟後載入已下載的版本且不重複計價。自動更新設定儲存後顯示下次時間，無效時間被拒絕。
-- 客戶端（背景截圖＋送點擊）：連線後「價格表」頁正確顯示狀態與自動更新設定；按「立即更新」下載成功並重新計算全部紀錄，狀態列顯示完成訊息。
-- 模型價格搜尋（2026-11-29，原生伺服器＋已下載的價格表）：空白搜尋列出 4,978 個模型中的前 100 個；`opus 4` 找到 99 個，`claude sonnet 4` 找到 70 個，`claude-sonnet-4`、`claude-sonnet-4-5` 排在供應商前綴的版本之前，Sonnet 4.5 顯示 $3／$15／$3.75／$0.30 與長上下文 $6／$22.50。
-- Docker（Docker Desktop）：重新建置兩個 image。新版來源端容器上傳 18,729 筆，全部由伺服器計價，2026-10 總計同樣是 $249.62。舊版來源端容器（0.1.0，協定 1）可以登入並上傳，紀錄保留來源端算的費用；換成新版 image 後第一次上傳重送全部紀錄，全部改由伺服器計價。客戶端在容器中「立即更新」成功（4,964 個模型，重新計算 37,463 筆），重啟容器後載入已下載的版本且不重複計價，記憶體約 27 MiB。
-
-**初版**
-
-- `cargo test --workspace` 全數通過。`ssh/tests.rs` 端到端涵蓋：TOFU、指紋不符、未註冊的金鑰、角色限制、重送去重、停用金鑰、空白名單、沒有 admin。
-- 本機實測（Windows，不經 Docker）：來源端讀取真實日誌，上傳 15,453 筆，伺服器筆數一致；客戶端連線、狀態、預覽報告、排程頁、來源機器頁正常。
-- Docker（Windows 11 + Docker Desktop 29.9）：兩個 image 建置成功（各約 126 MB）。伺服器容器：產生 host key、沒有 admin 時拒絕連線、白名單外的連線在握手前關閉、Discord token 錯誤時顯示 `ERROR`。來源端容器以唯讀掛載真實日誌上傳 15,542 筆，三個工具的筆數與原生執行一致（修正 Antigravity WAL 問題後）。伺服器看到的來源 IP 是 `172.17.0.1`（Docker 閘道），證實上述已知限制。
-- 測試時從主機（Windows）直接寫入容器正在使用的 SQLite 會遺失：WAL 的 `-shm` 無法跨主機與 Docker VM 共用。要從主機改資料庫，先停止容器、寫入後 `PRAGMA wal_checkpoint(TRUNCATE)` 再啟動。正式使用一律透過容器內的 TUI，不受影響。
-- 設定精靈（Windows + Docker Desktop，以管線餵答案）：伺服器 `setup.ps1` 全新安裝（時區、Token、建置、選 admin 金鑰、白名單、啟動並顯示指紋）與重跑 Setup（顯示並加入 `Last refused` 位址）；來源端 `setup.ps1` 全新安裝（資料夾、建置、伺服器位址、產生金鑰、比對指紋並登入、間隔、第一次上傳 15,612 筆）。
-- **尚未驗證**：實際發送 Discord 訊息（沒有測試用 Bot Token）、TUI 的按鍵操作流程、Linux 上實際執行 `setup.sh`（只做了 `bash -n` 語法檢查；步驟與 `setup.ps1` 相同）。

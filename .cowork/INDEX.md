@@ -1,0 +1,12 @@
+# .cowork 索引
+
+| 檔案 | 摘要 | 關鍵字 |
+|------|------|--------|
+| `decisions/architecture.md` | 三個元件、全程 SSH 不開 HTTP、角色與 TOFU、Discord 只發不收 | architecture, ssh, russh, role, admin, agent, tofu, discord |
+| `decisions/accepted-risks.md` | 使用者已接受的風險與已知限制（區網 port、無 passphrase、Docker Desktop IP、tunnel） | risk, security, allowlist, docker-desktop, passphrase |
+| `decisions/server-side-pricing.md` | 費用只在伺服器算，自動更新預設關閉，協定 2 | pricing, litellm, protocol, reprice |
+| `decisions/remote-agents-websocket.md` | 外網來源端：WebSocket 包 SSH＋Cloudflare Tunnel/Access；比較過的方案；客戶端只唯讀 | websocket, cloudflare, tunnel, access, remote |
+| `decisions/third-party-http-api.md` | 第三方 App 用 HTTP API 回報用量：不做，及日後可沿用的判斷 | http, api, third-party, bearer, source |
+| `decisions/agent-memory.md` | 來源端 OOM 原因、mem_limit 2048m、上傳後 malloc_trim | memory, oom, mem_limit, malloc_trim, ccusage |
+| `verification/pricing-and-initial.md` | 初版與伺服器計價的實測結果、仍未驗證的項目 | test, docker, pricing, verification |
+| `verification/remote-agents-and-status.md` | WebSocket 入口、唯讀狀態、token 檢查、記憶體的驗證結果 | test, websocket, status, memory, verification |
