@@ -1,46 +1,75 @@
 // 左側導覽：依目前面板（分析／管理）顯示不同的頁面。未連線時只有「連線」與「偏好設定」可用。
 import { Theme } from "../theme.slint";
 import { Nav, Page, StatusBar } from "../state.slint";
+import { Icon, Icons } from "icons.slint";
+import { FocusRing } from "controls.slint";
 
 component NavItem inherits Rectangle {
     in property <string> text;
+    in property <string> icon;
     in property <Page> page;
     in property <bool> enabled: true;
     property <bool> selected: Nav.page == root.page;
-    height: Theme.row-height - 2px;
-    border-radius: 4px;
+    property <color> text-color: root.selected ? Theme.nav-text : Theme.text-muted;
+    height: Theme.row-height;
+    border-radius: Theme.control-radius;
     background: root.selected ? Theme.nav-selected : (touch.has-hover && root.enabled ? Theme.nav-hover : transparent);
+    opacity: root.enabled ? 1 : 0.45;
     accessible-role: button;
     accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { Nav.page = root.page; } }
+    HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 8px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Icon { commands: root.icon; color: root.text-color; size: 15px; }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.text;
+            color: root.text-color;
+            font-weight: root.selected ? 700 : 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if e.text == " " || e.text == "\n" {
+                Nav.page = root.page;
+                return accept;
+            }
+            reject
+        }
+    }
     touch := TouchArea {
         enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
         clicked => { Nav.page = root.page; }
     }
-    Text {
-        x: 12px;
-        text: root.text;
-        color: root.enabled ? Theme.text : Theme.text-faint;
-        font-weight: root.selected ? 600 : 400;
-        vertical-alignment: center;
-    }
+    if fs.has-focus: FocusRing { }
 }
 
 component NavHeader inherits Text {
-    color: Theme.text-faint;
+    x: 11px;
+    color: Theme.text-muted;
     font-size: Theme.font-small;
-    font-weight: 600;
+    font-weight: 700;
 }
 
 component AnalysisNav inherits VerticalLayout {
     spacing: 2px;
     alignment: start;
     vertical-stretch: 0;
-    NavHeader { text: @tr("Analysis"); }
-    NavItem { text: @tr("Overview"); page: Page.overview; enabled: StatusBar.connected; }
-    NavItem { text: @tr("Usage reports"); page: Page.reports; enabled: StatusBar.connected; }
-    NavItem { text: @tr("Projects"); page: Page.projects; enabled: StatusBar.connected; }
-    NavItem { text: @tr("Sessions"); page: Page.sessions; enabled: StatusBar.connected; }
-    NavItem { text: @tr("Billing blocks"); page: Page.blocks; enabled: StatusBar.connected; }
+    NavItem { text: @tr("Overview"); icon: Icons.gauge; page: Page.overview; enabled: StatusBar.connected; }
+    NavItem { text: @tr("Usage reports"); icon: Icons.chart; page: Page.reports; enabled: StatusBar.connected; }
+    NavItem { text: @tr("Projects"); icon: Icons.folder; page: Page.projects; enabled: StatusBar.connected; }
+    NavItem { text: @tr("Sessions"); icon: Icons.list; page: Page.sessions; enabled: StatusBar.connected; }
+    NavItem { text: @tr("Billing blocks"); icon: Icons.blocks; page: Page.blocks; enabled: StatusBar.connected; }
     if !StatusBar.connected: Text {
         text: @tr("Connect to a server in Manage › Connection first.");
         color: Theme.text-faint;
@@ -53,17 +82,17 @@ component ManageNav inherits VerticalLayout {
     spacing: 2px;
     alignment: start;
     vertical-stretch: 0;
-    NavItem { text: @tr("Connection"); page: Page.connection; }
-    NavItem { text: @tr("Server status"); page: Page.status; enabled: StatusBar.connected; }
-    Rectangle { height: 8px; }
+    NavItem { text: @tr("Connection"); icon: Icons.link; page: Page.connection; }
+    NavItem { text: @tr("Server status"); icon: Icons.pulse; page: Page.status; enabled: StatusBar.connected; }
+    Rectangle { height: 10px; }
     NavHeader { text: @tr("Reports"); }
-    NavItem { text: @tr("Send now"); page: Page.push; enabled: StatusBar.connected; }
-    NavItem { text: @tr("Schedules"); page: Page.schedules; enabled: StatusBar.connected; }
-    NavItem { text: @tr("Discord channels"); page: Page.destinations; enabled: StatusBar.connected; }
-    NavItem { text: @tr("Prices"); page: Page.pricing; enabled: StatusBar.connected; }
-    Rectangle { height: 8px; }
+    NavItem { text: @tr("Send now"); icon: Icons.send; page: Page.push; enabled: StatusBar.connected; }
+    NavItem { text: @tr("Schedules"); icon: Icons.calendar; page: Page.schedules; enabled: StatusBar.connected; }
+    NavItem { text: @tr("Discord channels"); icon: Icons.chat; page: Page.destinations; enabled: StatusBar.connected; }
+    NavItem { text: @tr("Prices"); icon: Icons.tag; page: Page.pricing; enabled: StatusBar.connected; }
+    Rectangle { height: 10px; }
     NavHeader { text: @tr("Sources"); }
-    NavItem { text: @tr("Machines"); page: Page.machines; enabled: StatusBar.connected; }
+    NavItem { text: @tr("Machines"); icon: Icons.computer; page: Page.machines; enabled: StatusBar.connected; }
 }
 
 export component Sidebar inherits Rectangle {
@@ -71,21 +100,9 @@ export component Sidebar inherits Rectangle {
     VerticalLayout {
         padding: 10px;
         spacing: 2px;
-        Text {
-            text: StatusBar.connected ? StatusBar.connected-as : @tr("Not connected");
-            color: StatusBar.connected ? Theme.good : Theme.text-faint;
-            font-size: Theme.font-small;
-            overflow: elide;
-        }
-        Rectangle { height: 8px; }
         if Nav.panel == 0: AnalysisNav { }
         if Nav.panel != 0: ManageNav { }
         Rectangle { vertical-stretch: 1; }
-        NavItem { text: @tr("Preferences"); page: Page.preferences; }
-        if StatusBar.busy: Text {
-            text: @tr("Working…");
-            color: Theme.text-muted;
-            font-size: Theme.font-small;
-        }
+        NavItem { text: @tr("Preferences"); icon: Icons.sliders; page: Page.preferences; }
     }
 }

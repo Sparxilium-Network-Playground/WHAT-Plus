@@ -1,0 +1,440 @@
+// 自製控制項（Fluent 內建元件的形狀與配色無法配合兩種風格）。Button、LineEdit、CheckBox、ComboBox、SpinBox
+// 的名稱與屬性沿用 std-widgets，頁面只需要換 import。選擇類的 Chip、Switch、TabBar 在 choices.slint。
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Icon, Icons } from "icons.slint";
+
+// 取得鍵盤焦點時的外框。
+export component FocusRing inherits Rectangle {
+    border-width: 2px;
+    border-color: Theme.accent.transparentize(35%);
+    border-radius: Theme.control-radius;
+}
+
+export component Button inherits Rectangle {
+    in property <string> text;
+    // Icons 的路徑，空字串＝沒有圖示
+    in property <string> icon;
+    // 只顯示圖示（text 仍提供給輔助功能）
+    in property <bool> icon-only;
+    in property <bool> enabled: true;
+    in property <bool> primary;
+    in property <bool> danger;
+    callback clicked();
+
+    property <color> text-color: root.primary ? (root.danger ? #ffffff : Theme.primary-text) : root.danger ? Theme.danger-text : Theme.text;
+
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    min-height: 32px;
+    min-width: self.preferred-width;
+    border-radius: Theme.control-radius;
+    border-width: 1px;
+    border-color: root.primary || Theme.soft ? transparent : Theme.button-border;
+    background: root.primary ? (root.danger ? #c8372f : Theme.primary) : root.danger ? Theme.danger-bg : Theme.button;
+    opacity: root.enabled ? 1 : 0.42;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    Rectangle {
+        border-radius: parent.border-radius;
+        background: !root.enabled ? transparent : ta.pressed ? Theme.pressed : ta.has-hover ? Theme.nav-hover : transparent;
+    }
+    HorizontalLayout {
+        alignment: center;
+        padding-left: root.icon-only ? 9px : Theme.soft ? 15px : 12px;
+        padding-right: self.padding-left;
+        spacing: 6px;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Icon { commands: root.icon; color: root.text-color; size: 15px; }
+        }
+        if !root.icon-only: Text {
+            text: root.text;
+            color: root.text-color;
+            vertical-alignment: center;
+            font-weight: root.primary ? 600 : 400;
+        }
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if e.text == " " || e.text == "\n" {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+    if fs.has-focus: FocusRing { }
+}
+
+export component LineEdit inherits Rectangle {
+    in-out property <string> text <=> ti.text;
+    in property <string> placeholder-text;
+    in property <bool> enabled: true;
+    in property <InputType> input-type <=> ti.input-type;
+    in property <length> font-size: Theme.font-normal;
+    in property <int> font-weight: 400;
+    // 沒有外框，只有底線（標題用）
+    in property <bool> plain;
+    callback accepted(string);
+    callback edited(string);
+
+    forward-focus: ti;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    min-height: 32px;
+    min-width: 60px;
+    preferred-width: 160px;
+    border-radius: root.plain ? 0px : Theme.control-radius;
+    border-width: root.plain ? 0px : 1px;
+    border-color: ti.has-focus ? Theme.accent : Theme.panel-border;
+    background: root.plain ? transparent : Theme.field-bg;
+    opacity: root.enabled ? 1 : 0.5;
+
+    if root.plain: Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: ti.has-focus ? Theme.accent : Theme.panel-border;
+    }
+    ContextMenuArea {
+        enabled: root.enabled;
+        Menu {
+            MenuItem { title: @tr("Cut"); enabled: root.input-type != InputType.password; activated => { ti.cut(); } }
+            MenuItem { title: @tr("Copy"); enabled: root.input-type != InputType.password; activated => { ti.copy(); } }
+            MenuItem { title: @tr("Paste"); activated => { ti.paste(); } }
+            MenuItem { title: @tr("Select all"); activated => { ti.select-all(); } }
+        }
+        area := Rectangle {
+            x: root.plain ? 0px : Theme.soft ? 14px : 10px;
+            width: parent.width - 2 * self.x;
+            clip: true;
+            if ti.text == "" && ti.preedit-text == "": Text {
+                width: 100%;
+                height: 100%;
+                text: root.placeholder-text;
+                color: Theme.text-faint;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            ti := TextInput {
+                x: 0;
+                width: max(parent.width, self.preferred-width + 2px);
+                height: 100%;
+                enabled: root.enabled;
+                single-line: true;
+                vertical-alignment: center;
+                color: Theme.text;
+                font-size: root.font-size;
+                font-weight: root.font-weight;
+                selection-background-color: Theme.text-selection;
+                selection-foreground-color: Theme.text;
+                accepted => { root.accepted(self.text); }
+                edited => { root.edited(self.text); }
+                // 文字比欄位寬時，讓游標保持在看得到的範圍。
+                cursor-position-changed(p) => {
+                    if p.x + self.x < 0px {
+                        self.x = min(0px, -p.x + 8px);
+                    } else if p.x + self.x > area.width - 2px {
+                        self.x = area.width - 2px - p.x;
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component CheckBox inherits Rectangle {
+    in property <string> text;
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled();
+
+    function toggle() {
+        root.checked = !root.checked;
+        root.toggled();
+    }
+
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    min-height: 24px;
+    opacity: root.enabled ? 1 : 0.42;
+    accessible-role: checkbox;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.toggle(); } }
+
+    HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                border-radius: Theme.soft ? 6px : 4px;
+                border-width: root.checked ? 0px : 1.5px;
+                border-color: ta.has-hover || fs.has-focus ? Theme.accent : Theme.text-muted;
+                background: root.checked ? Theme.primary : Theme.field-bg;
+                if root.checked: Icon { commands: Icons.check; color: Theme.primary-text; size: 14px; stroke-width: 2px; }
+                if fs.has-focus: FocusRing { border-radius: 5px; }
+            }
+        }
+        if root.text != "": Text { text: root.text; color: Theme.text; vertical-alignment: center; }
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if e.text == " " || e.text == "\n" {
+                root.toggle();
+                return accept;
+            }
+            reject
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.toggle(); }
+    }
+}
+
+export component ComboBox inherits Rectangle {
+    in property <[string]> model;
+    in-out property <int> current-index;
+    out property <string> current-value: root.current-index >= 0 && root.current-index < root.model.length ? root.model[root.current-index] : "";
+    in property <bool> enabled: true;
+    callback selected(string);
+
+    property <length> item-height: 30px;
+
+    function pick(i: int) {
+        if i >= 0 && i < root.model.length {
+            root.current-index = i;
+            root.selected(root.model[i]);
+        }
+    }
+
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    min-height: 32px;
+    min-width: 90px;
+    preferred-width: 160px;
+    border-radius: Theme.control-radius;
+    border-width: 1px;
+    border-color: fs.has-focus ? Theme.accent : Theme.button-border;
+    background: Theme.button;
+    opacity: root.enabled ? 1 : 0.42;
+    accessible-role: combobox;
+    accessible-value: root.current-value;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { popup.show(); } }
+
+    Rectangle {
+        border-radius: parent.border-radius;
+        background: !root.enabled ? transparent : ta.pressed ? Theme.pressed : ta.has-hover ? Theme.nav-hover : transparent;
+    }
+    HorizontalLayout {
+        padding-left: Theme.soft ? 14px : 10px;
+        padding-right: 9px;
+        spacing: 6px;
+        Text { text: root.current-value; color: Theme.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; min-width: 0; }
+        VerticalLayout {
+            alignment: center;
+            Icon { commands: Icons.down; color: Theme.text-muted; size: 14px; }
+        }
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if e.text == Key.UpArrow {
+                root.pick(root.current-index - 1);
+                return accept;
+            }
+            if e.text == Key.DownArrow {
+                root.pick(root.current-index + 1);
+                return accept;
+            }
+            if e.text == " " || e.text == "\n" {
+                popup.show();
+                return accept;
+            }
+            reject
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            fs.focus();
+            popup.show();
+        }
+    }
+    popup := PopupWindow {
+        x: 0;
+        y: root.height + 4px;
+        width: root.width;
+        height: min(root.model.length * root.item-height, 270px) + 8px;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: Theme.soft ? Theme.panel-bg : Theme.window-bg;
+            border-width: 1px;
+            border-color: Theme.soft ? Theme.panel-border : Theme.selected-border;
+            border-radius: Theme.small-radius + 2px;
+            clip: true;
+            VerticalLayout {
+                padding: 4px;
+                ListView {
+                    for item[i] in root.model: Rectangle {
+                        height: root.item-height;
+                        border-radius: Theme.small-radius;
+                        background: i == root.current-index ? Theme.selected : ita.has-hover ? Theme.nav-hover : transparent;
+                        ita := TouchArea {
+                            clicked => {
+                                // 關閉 popup 會移除這個項目，後面的程式不會執行，所以要先套用。
+                                root.pick(i);
+                                popup.close();
+                            }
+                        }
+                        Text {
+                            x: 10px;
+                            width: parent.width - 20px;
+                            text: item;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component StepButton inherits Rectangle {
+    in property <string> icon;
+    in property <bool> enabled;
+    callback clicked();
+    width: 22px;
+    background: ta.pressed ? Theme.pressed : ta.has-hover ? Theme.nav-hover : transparent;
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+    Icon { commands: root.icon; color: Theme.text-muted; size: 11px; }
+}
+
+export component SpinBox inherits Rectangle {
+    in property <int> minimum: 0;
+    in property <int> maximum: 100;
+    in-out property <int> value;
+    in property <bool> enabled: true;
+    // 補零成兩位數，超過頭尾時循環（時、分用）
+    in property <bool> clock;
+    callback edited(int);
+
+    pure function format(v: int) -> string {
+        return root.clock && v < 10 ? "0" + v : "" + v;
+    }
+    function set(v: int) {
+        root.value = v > root.maximum ? (root.clock ? root.minimum : root.maximum) : v < root.minimum ? (root.clock ? root.maximum : root.minimum) : v;
+        ti.text = root.format(root.value);
+        root.edited(root.value);
+    }
+    init => { ti.text = root.format(root.value); }
+    changed value => {
+        // 正在輸入時不改文字，否則游標會跳動。
+        if !ti.has-focus || ti.text.to-float() != root.value {
+            ti.text = root.format(root.value);
+        }
+    }
+
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    min-height: 32px;
+    min-width: 58px;
+    preferred-width: 64px;
+    border-radius: Theme.control-radius;
+    border-width: 1px;
+    border-color: ti.has-focus ? Theme.accent : Theme.panel-border;
+    background: Theme.field-bg;
+    opacity: root.enabled ? 1 : 0.42;
+    clip: true;
+    accessible-role: spinbox;
+    accessible-value: root.value;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-enabled: root.enabled;
+    accessible-action-increment => { root.set(root.value + 1); }
+    accessible-action-decrement => { root.set(root.value - 1); }
+
+    HorizontalLayout {
+        padding: 1px;
+        padding-left: Theme.soft ? 14px : 10px;
+        padding-right: Theme.soft ? 6px : 1px;
+        ti := TextInput {
+            horizontal-stretch: 1;
+            enabled: root.enabled;
+            input-type: number;
+            single-line: true;
+            vertical-alignment: center;
+            color: Theme.text;
+            selection-background-color: Theme.text-selection;
+            selection-foreground-color: Theme.text;
+            edited => {
+                // 還沒打完的數字（空白或超出範圍）先不套用，離開欄位時再修正。
+                if self.text.is-float() {
+                    if self.text.to-float() >= root.minimum && self.text.to-float() <= root.maximum {
+                        root.value = self.text.to-float();
+                        root.edited(root.value);
+                    }
+                }
+            }
+            accepted => { self.text = root.format(root.value); }
+            changed has-focus => {
+                if self.has-focus {
+                    self.select-all();
+                } else {
+                    self.text = root.format(root.value);
+                }
+            }
+            key-pressed(e) => {
+                if e.text == Key.UpArrow {
+                    root.set(root.value + 1);
+                    return accept;
+                }
+                if e.text == Key.DownArrow {
+                    root.set(root.value - 1);
+                    return accept;
+                }
+                reject
+            }
+        }
+        VerticalLayout {
+            StepButton { icon: Icons.up; enabled: root.enabled; clicked => { root.set(root.value + 1); } }
+            StepButton { icon: Icons.down; enabled: root.enabled; clicked => { root.set(root.value - 1); } }
+        }
+    }
+}
+
+// 時：分。
+export component TimeField inherits HorizontalLayout {
+    in-out property <int> hour;
+    in-out property <int> minute;
+    in property <bool> enabled: true;
+    callback edited();
+    spacing: 6px;
+    horizontal-stretch: 0;
+    SpinBox { maximum: 23; clock: true; enabled: root.enabled; value <=> root.hour; edited => { root.edited(); } }
+    Text { text: ":"; color: Theme.text; vertical-alignment: center; }
+    SpinBox { maximum: 59; clock: true; enabled: root.enabled; value <=> root.minute; edited => { root.edited(); } }
+}

@@ -1,6 +1,6 @@
 // 連線：伺服器位址、私鑰、第一次連線時確認伺服器指紋。
 import { Theme } from "../theme.slint";
-import { Button, LineEdit, ComboBox } from "std-widgets.slint";
+import { Button, LineEdit, ComboBox } from "../widgets/controls.slint";
 import { ConnData, StatusBar } from "../state.slint";
 import { PageFrame, SectionHeader, FormRow, Panel, Hint } from "../widgets/common.slint";
 
@@ -96,7 +96,7 @@ export component ConnectionPage inherits PageFrame {
             enabled: !StatusBar.connected;
         }
         Button {
-            text: @tr("Browse…");
+            text: @tr("Browse");
             enabled: !StatusBar.connected;
             clicked => { ConnData.browse(); }
         }
@@ -112,14 +112,12 @@ export component ConnectionPage inherits PageFrame {
         }
     }
     if ConnData.key-info != "": Hint {
-        x: 16px;
         text: ConnData.key-info;
     }
 
     if ConnData.pending-fingerprint != "": TrustPanel { }
 
     HorizontalLayout {
-        padding-left: 16px;
         spacing: 8px;
         alignment: start;
         if !StatusBar.connected: Button {
@@ -134,7 +132,6 @@ export component ConnectionPage inherits PageFrame {
         }
     }
     Hint {
-        x: 16px;
         text: @tr("The connection uses SSH. The server must list this key as an admin key (server admin TUI › Import keys) and allow your IP address.");
     }
 }

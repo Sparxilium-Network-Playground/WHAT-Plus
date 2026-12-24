@@ -51,9 +51,6 @@ msgstr "在 .ssh 資料夾找到的 Ed25519 金鑰"
 msgid "Private key file"
 msgstr "私鑰檔"
 
-msgid "Browse…"
-msgstr "瀏覽…"
-
 msgid "Passphrase"
 msgstr "Passphrase"
 
@@ -168,12 +165,6 @@ msgstr "設定檔：{}"
 msgid "WHAT Plus is licensed under AGPL-3.0-or-later. Usage parsing is based on ccusage (MIT)."
 msgstr "WHAT Plus 以 AGPL-3.0-or-later 授權。用量解析使用 ccusage（MIT）。"
 
-msgid "Send report now"
-msgstr "立即發送報告"
-
-msgid "Report"
-msgstr "報告"
-
 msgid "Period"
 msgstr "期間"
 
@@ -195,38 +186,17 @@ msgstr "本月"
 msgid "Last month"
 msgstr "上個月"
 
-msgid "Contents"
-msgstr "內容"
-
 msgid "No channels yet. Add one under Discord channels."
 msgstr "還沒有頻道，請先到「Discord 頻道」新增。"
-
-msgid "Send"
-msgstr "發送"
-
-msgid "Reload channels"
-msgstr "重新載入頻道"
 
 msgid "Preview"
 msgstr "預覽"
 
-msgid "Preview language"
-msgstr "預覽語言"
-
-msgid "With \"Each channel's own language\", every channel receives the report in the language set for it. Data comes from what the machines have uploaded so far."
-msgstr "選「各頻道自己的語言」時，每個頻道會收到它自己設定的語言。資料來自各機器目前已上傳的紀錄。"
-
-msgid "Each channel's own language"
-msgstr "各頻道自己的語言"
-
 msgid "New schedule"
 msgstr "新增排程"
 
-msgid "Edit schedule"
-msgstr "編輯排程"
-
 msgid "Repeat"
-msgstr "週期"
+msgstr "多久送一次"
 
 msgid "Daily"
 msgstr "每天"
@@ -237,44 +207,14 @@ msgstr "每週"
 msgid "Monthly"
 msgstr "每月"
 
-msgid "Monday"
-msgstr "週一"
-
-msgid "Tuesday"
-msgstr "週二"
-
-msgid "Wednesday"
-msgstr "週三"
-
-msgid "Thursday"
-msgstr "週四"
-
-msgid "Friday"
-msgstr "週五"
-
-msgid "Saturday"
-msgstr "週六"
-
-msgid "Sunday"
-msgstr "週日"
-
 msgid "Time"
 msgstr "時間"
 
 msgid "Server time zone"
 msgstr "伺服器時區"
 
-msgid "Sends the previous day."
-msgstr "發送前一天的報告。"
-
-msgid "Sends the previous 7 days."
-msgstr "發送前 7 天的報告。"
-
 msgid "Sends on the 1st of each month, covering the previous month."
 msgstr "每月 1 日發送上個月的報告。"
-
-msgid "Channels"
-msgstr "頻道"
 
 msgid "Enabled"
 msgstr "啟用"
@@ -291,7 +231,7 @@ msgstr "還沒有排程。"
 msgid "Server status"
 msgstr "伺服器狀態"
 
-msgid "Total cost and tokens"
+msgid "Cost and tokens"
 msgstr "總費用與 token"
 
 msgid "By tool"
@@ -307,7 +247,7 @@ msgid "Top projects"
 msgstr "專案排行"
 
 msgid "Token details"
-msgstr "Token 明細"
+msgstr "token 明細"
 
 msgid "Not connected"
 msgstr "未連線"
@@ -380,9 +320,6 @@ msgstr "長上下文 輸入／輸出"
 
 msgid "Troubleshooting"
 msgstr "疑難排解"
-
-msgid "Export debug log…"
-msgstr "匯出除錯記錄…"
 
 msgid "Saves a text file with this client's recent activity and, when connected, the server's status, price list, record counts per machine and model, and recent server log. It contains machine names and IP addresses but no keys or tokens. Check it before sending it to anyone."
 msgstr "存成一個文字檔，內容是這個客戶端最近的操作；已連線時另外包含伺服器狀態、價格表、各機器各模型的紀錄統計與最近的伺服器 log。檔案中有機器名稱與 IP，但沒有金鑰或 Token。傳給別人之前請先看過內容。"
@@ -520,22 +457,16 @@ msgid "Close"
 msgstr "關閉"
 
 msgid "Top models by cost"
-msgstr "列出費用最高的"
+msgstr "費用最高的"
 
 msgid "All models"
-msgstr "列出全部模型"
+msgstr "全部模型"
 
 msgid "Models costing at least"
-msgstr "列出費用至少"
+msgstr "費用至少"
 
 msgid "Others are grouped as \"Other\"."
 msgstr "其餘併入「其他」。"
-
-msgid "models"
-msgstr "個模型"
-
-msgid "Include"
-msgstr "包含"
 
 msgid "Tools"
 msgstr "工具"
@@ -546,11 +477,8 @@ msgstr "全部勾選（或全部不勾）代表全部包含，之後新增的機
 msgid "No machines yet."
 msgstr "還沒有來源機器。"
 
-msgid "Compare with the previous period"
+msgid "Comparison"
 msgstr "與上一期比較"
-
-msgid "Preview and Send now use the settings above (no need to save first) and cover the most recent period this schedule reports on. Send now does not change the schedule's last run."
-msgstr "「預覽」與「立即發送」使用上面目前的設定（不必先儲存），報告這個排程最近一期的期間。立即發送不會改變排程的執行紀錄。"
 
 msgid "APP"
 msgstr "應用"
@@ -566,3 +494,114 @@ msgstr "結束日期"
 
 msgid "Hourly"
 msgstr "每小時"
+
+msgid "Adjust"
+msgstr "調整"
+
+msgid "Browse"
+msgstr "瀏覽"
+
+msgid "Cannot create the preview"
+msgstr "無法產生預覽"
+
+msgid "Confirm and send"
+msgstr "確定發送"
+
+msgid "Copy"
+msgstr "複製"
+
+msgid "Cut"
+msgstr "剪下"
+
+msgid "Done"
+msgstr "收合"
+
+msgid "Each channel receives the report in its own language."
+msgstr "每個頻道會收到它自己設定的語言。"
+
+msgid "Export debug log"
+msgstr "匯出除錯記錄"
+
+msgid "Fri"
+msgstr "五"
+
+msgid "Minimal lines"
+msgstr "極簡線條"
+
+msgid "Models listed"
+msgstr "模型列出"
+
+msgid "Mon"
+msgstr "一"
+
+msgid "Most recent period of this schedule"
+msgstr "這個排程最近一期的內容"
+
+msgid "Next send"
+msgstr "下次送出"
+
+msgid "Paste"
+msgstr "貼上"
+
+msgid "Report contents"
+msgstr "報告內容"
+
+msgid "Report covers"
+msgstr "報告涵蓋"
+
+msgid "Sat"
+msgstr "六"
+
+msgid "Schedule name"
+msgstr "排程名稱"
+
+msgid "Scope"
+msgstr "範圍"
+
+msgid "Select all"
+msgstr "全選"
+
+msgid "Send a test"
+msgstr "試發一次"
+
+msgid "Send the most recent period to: {}"
+msgstr "把最近一期發送到：{}"
+
+msgid "Send to"
+msgstr "發送到"
+
+msgid "Set per channel"
+msgstr "依各頻道設定"
+
+msgid "Soft and rounded"
+msgstr "圓潤柔和"
+
+msgid "Style"
+msgstr "風格"
+
+msgid "Sun"
+msgstr "日"
+
+msgid "There are unsaved changes"
+msgstr "有未儲存的變更"
+
+msgid "Thu"
+msgstr "四"
+
+msgid "Time and channels"
+msgstr "時間與頻道"
+
+msgid "Tue"
+msgstr "二"
+
+msgid "Turn on at least one channel."
+msgstr "至少開啟一個頻道。"
+
+msgid "Wed"
+msgstr "三"
+
+msgid "updating"
+msgstr "更新中"
+
+msgid "Last result"
+msgstr "上次結果"

@@ -284,7 +284,16 @@ pub struct Schedule {
     /// 最近一次執行的時間（唯讀，RFC 3339）。
     #[serde(default)]
     pub last_run_at: Option<String>,
+    /// 最近一次執行的結果（唯讀）：各頻道的結果，或 `RUN_WAITING`、`RUN_MISSED`。
+    /// 0.2.16 之前的伺服器不會填。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_result: Option<String>,
 }
+
+/// `Schedule::last_result`：排程剛建立或修改，還沒到第一次發送的時間。
+pub const RUN_WAITING: &str = "waiting for next run";
+/// `Schedule::last_result`：伺服器停機太久，沒有補送。
+pub const RUN_MISSED: &str = "missed (server was offline)";
 
 /// 手動推送的期間。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

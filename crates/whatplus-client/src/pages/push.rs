@@ -1,38 +1,40 @@
-//! 手動推送頁。
+//! 立即發送頁：設定變更後自動更新預覽，確認後發送。
 
 use slint::ComponentHandle;
-use whatplus_proto::{Language, Request, Response};
+use whatplus_proto::{Language, Request};
 
+use super::live_preview::LivePreview;
 use crate::convert::{
-    checked_ids, content_from_ui, destination_checks, language_from_index, range_from_index,
+    checked_ids, checked_names, content_from_ui, destination_checks, language_from_index,
+    range_from_index,
 };
 use crate::ctx::Ctx;
-use crate::{AppWindow, PushData};
+use crate::{AppWindow, PushData, schedule_time};
+
+thread_local! {
+    static PREVIEW: LivePreview = LivePreview::default();
+}
 
 pub fn init(ctx: &Ctx, ui: &AppWindow) {
     let data = ui.global::<PushData>();
+    data.set_language_index(if ctx.zh() { 1 } else { 0 });
     {
         let ctx = ctx.clone();
-        data.on_refresh(move || super::destinations::refresh(&ctx));
+        data.on_opened(move || {
+            super::destinations::refresh(&ctx);
+            edited(&ctx);
+        });
     }
     {
         let ctx = ctx.clone();
-        data.on_preview_report(move || {
-            let Some(ui) = ctx.ui.upgrade() else { return };
-            let d = ui.global::<PushData>();
-            let req = Request::PreviewReport {
-                range: range_from_index(d.get_range_index()),
-                content: report_content(&d),
-                language: send_language(d.get_send_language_index())
-                    .unwrap_or_else(|| language_from_index(d.get_language_index())),
-            };
-            ctx.call(req, |ctx, ui, resp| {
-                if let Response::Preview { text, embed } = resp {
-                    let d = ui.global::<PushData>();
-                    d.set_embed(crate::embed::to_ui(embed.as_ref(), ctx.zh()));
-                    d.set_preview(text.into());
-                }
-            });
+        data.on_edited(move || edited(&ctx));
+    }
+    {
+        let ctx = ctx.clone();
+        data.on_channels_edited(move || {
+            if let Some(ui) = ctx.ui.upgrade() {
+                update_labels(&ctx, &ui);
+            }
         });
     }
     {
@@ -40,30 +42,71 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
         data.on_send_report(move || {
             let Some(ui) = ctx.ui.upgrade() else { return };
             let d = ui.global::<PushData>();
-            let ids = checked_ids(&d.get_destinations());
-            if ids.is_empty() {
-                ctx.error(ctx.t("Select at least one channel.", "請至少選一個頻道。"));
-                return;
-            }
             let req = Request::SendReport {
                 range: range_from_index(d.get_range_index()),
                 content: report_content(&d),
-                destination_ids: ids,
+                destination_ids: checked_ids(&d.get_destinations()),
                 language: send_language(d.get_send_language_index()),
             };
-            ctx.call(req, |ctx, _, resp| {
-                if let Response::Sent { results } = resp {
-                    let failed = results.iter().any(|r| r.contains("FAILED"));
-                    let text = results.join("\n");
-                    if failed {
-                        ctx.error(text)
-                    } else {
-                        ctx.info(text)
-                    }
-                }
-            });
+            ctx.call(req, |ctx, _, resp| super::show_sent(ctx, resp));
         });
     }
+}
+
+fn edited(ctx: &Ctx) {
+    let Some(ui) = ctx.ui.upgrade() else { return };
+    update_labels(ctx, &ui);
+    ui.global::<PushData>().set_preview_loading(true);
+    PREVIEW.with(|p| {
+        p.schedule(ctx, preview_request, |ui, result| {
+            let d = ui.global::<PushData>();
+            d.set_preview_loading(false);
+            match result {
+                Ok((embed, text)) => {
+                    d.set_embed(embed);
+                    d.set_preview(text.into());
+                    d.set_preview_error("".into());
+                }
+                Err(e) => d.set_preview_error(e.into()),
+            }
+        })
+    });
+}
+
+fn preview_request(ui: &AppWindow) -> Request {
+    let d = ui.global::<PushData>();
+    Request::PreviewReport {
+        range: range_from_index(d.get_range_index()),
+        content: report_content(&d),
+        language: send_language(d.get_send_language_index())
+            .unwrap_or_else(|| language_from_index(d.get_language_index())),
+    }
+}
+
+/// 依目前的設定更新摘要文字；設定變了就取消等待中的發送確認。
+pub fn update_labels(ctx: &Ctx, ui: &AppWindow) {
+    let d = ui.global::<PushData>();
+    d.set_armed(false);
+    let now = schedule_time::server_now(&ctx.cache().timezone);
+    let range =
+        now.and_then(|n| schedule_time::range_label(range_from_index(d.get_range_index()), &n));
+    d.set_range_label(range.unwrap_or_default().into());
+    d.set_scope_summary(
+        super::report_filter::summary(ctx, &d.get_filter_sources(), &d.get_filter_machines())
+            .into(),
+    );
+    let names = checked_names(&d.get_destinations());
+    d.set_selected_count(names.len() as i32);
+    d.set_selected_names(names.join(&ctx.t(", ", "、")).into());
+    let label = match names.len() {
+        0 => ctx.t("Select a channel first", "先選頻道"),
+        1 => ctx.t("Send to 1 channel", "發送到 1 個頻道"),
+        n => ctx.t(
+            &format!("Send to {n} channels"),
+            &format!("發送到 {n} 個頻道"),
+        ),
+    };
+    d.set_send_label(label.into());
 }
 
 fn report_content(d: &PushData) -> whatplus_proto::ReportContent {
@@ -80,5 +123,10 @@ fn send_language(index: i32) -> Option<Language> {
 pub fn update_destinations(ctx: &Ctx, ui: &AppWindow) {
     let d = ui.global::<PushData>();
     let checked = checked_ids(&d.get_destinations());
-    d.set_destinations(destination_checks(&ctx.cache().destinations, &checked));
+    d.set_destinations(destination_checks(
+        &ctx.cache().destinations,
+        &checked,
+        ctx.zh(),
+    ));
+    update_labels(ctx, ui);
 }

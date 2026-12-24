@@ -1,6 +1,6 @@
 // 確認對話框：蓋在整個視窗上，顏色跟著深淺色主題（系統訊息框在深色主題下會是白色的）。
-import { Button } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
+import { Button } from "controls.slint";
 import { ConfirmData } from "../state.slint";
 
 export component ConfirmDialog inherits Rectangle {
@@ -30,9 +30,9 @@ export component ConfirmDialog inherits Rectangle {
         width: min(440px, root.width - 48px);
         height: body.preferred-height;
         background: Theme.panel-bg;
-        border-color: Theme.panel-border;
+        border-color: Theme.selected-border;
         border-width: 1px;
-        border-radius: 8px;
+        border-radius: Theme.radius + 2px;
         drop-shadow-blur: 24px;
         drop-shadow-color: #00000060;
 
@@ -63,6 +63,7 @@ export component ConfirmDialog inherits Rectangle {
                 Button {
                     text: ConfirmData.accept-text;
                     primary: true;
+                    danger: true;
                     clicked => { ConfirmData.accept(); }
                 }
             }

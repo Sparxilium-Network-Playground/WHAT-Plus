@@ -307,6 +307,7 @@ async fn tofu_roles_and_upload() {
         content: Default::default(),
         enabled: true,
         last_run_at: None,
+        last_result: None,
     };
     let Response::Preview { text, .. } = admin
         .request(Request::PreviewSchedule {

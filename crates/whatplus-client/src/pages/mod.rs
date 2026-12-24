@@ -4,6 +4,7 @@ mod confirm;
 mod connection;
 mod debug_export;
 mod destinations;
+mod live_preview;
 mod machines;
 mod prefs;
 mod price_list;
@@ -13,6 +14,8 @@ mod report_filter;
 mod schedule_run;
 mod schedules;
 mod status;
+
+use whatplus_proto::Response;
 
 use crate::AppWindow;
 use crate::ctx::Ctx;
@@ -40,6 +43,19 @@ pub fn refresh_all(ctx: &Ctx) {
     machines::refresh(ctx);
     report_filter::refresh_machines(ctx);
     crate::analysis::load(ctx);
+}
+
+/// 顯示發送到各頻道的結果。
+fn show_sent(ctx: &Ctx, resp: Response) {
+    let Response::Sent { results } = resp else {
+        return;
+    };
+    let text = results.join("\n");
+    if results.iter().any(|r| r.contains("FAILED")) {
+        ctx.error(text)
+    } else {
+        ctx.info(text)
+    }
 }
 
 /// 刪除前的確認對話框；按下「刪除」後才執行 `on_yes`。

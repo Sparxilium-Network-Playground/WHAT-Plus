@@ -1,6 +1,7 @@
 // 來源機器：已註冊的公鑰（admin 只能檢視）＋新增來源公鑰。
 import { Theme } from "../theme.slint";
-import { Button, LineEdit, TextEdit } from "std-widgets.slint";
+import { Button, LineEdit } from "../widgets/controls.slint";
+import { TextEdit } from "std-widgets.slint";
 import { MachineData, StatusBar } from "../state.slint";
 import { PageFrame, SectionHeader, FormRow, Panel, Hint, ListRow } from "../widgets/common.slint";
 
@@ -26,13 +27,13 @@ export component MachinesPage inherits PageFrame {
                 }
                 if row.editable: Button {
                     text: @tr("Delete");
+                    danger: true;
                     clicked => { MachineData.delete(row.id); }
                 }
             }
         }
     }
     Hint {
-        x: 16px;
         text: @tr("Admin keys can only be changed in the server admin TUI. Deleting a machine also deletes its uploaded records.");
     }
 
@@ -63,7 +64,6 @@ export component MachinesPage inherits PageFrame {
         }
     }
     HorizontalLayout {
-        padding-left: 16px;
         alignment: start;
         Button {
             text: @tr("Add");

@@ -8,5 +8,7 @@
 | `decisions/remote-agents-websocket.md` | 外網來源端：WebSocket 包 SSH＋Cloudflare Tunnel/Access；比較過的方案；客戶端只唯讀 | websocket, cloudflare, tunnel, access, remote |
 | `decisions/third-party-http-api.md` | 第三方 App 用 HTTP API 回報用量：不做，及日後可沿用的判斷 | http, api, third-party, bearer, source |
 | `decisions/agent-memory.md` | 來源端 OOM 原因、mem_limit 2048m、上傳後 malloc_trim | memory, oom, mem_limit, malloc_trim, ccusage |
+| `decisions/client-ui.md` | 客戶端外觀、發送／排程頁選用 A 版的理由、原位確認、上次結果 | ui, slint, theme, skin, push, schedule, preview |
 | `verification/pricing-and-initial.md` | 初版與伺服器計價的實測結果、仍未驗證的項目 | test, docker, pricing, verification |
 | `verification/remote-agents-and-status.md` | WebSocket 入口、唯讀狀態、token 檢查、記憶體的驗證結果 | test, websocket, status, memory, verification |
+| `verification/client-ui.md` | 0.2.16 新介面的截圖與操作驗證、未確認項目 | test, ui, screenshot, schedule, verification |

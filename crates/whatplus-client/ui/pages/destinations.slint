@@ -1,6 +1,6 @@
 // Discord 頻道：目前的目的地＋從 Bot 所在的 Server 挑選新頻道。
 import { Theme } from "../theme.slint";
-import { Button, ComboBox, LineEdit } from "std-widgets.slint";
+import { Button, ComboBox, LineEdit } from "../widgets/controls.slint";
 import { DestData, StatusBar } from "../state.slint";
 import { PageFrame, SectionHeader, FormRow, Panel, Hint, ListRow } from "../widgets/common.slint";
 
@@ -30,6 +30,7 @@ export component DestinationsPage inherits PageFrame {
                 }
                 Button {
                     text: @tr("Delete");
+                    danger: true;
                     clicked => { DestData.delete(row.id); }
                 }
             }
@@ -41,7 +42,6 @@ export component DestinationsPage inherits PageFrame {
 
     SectionHeader { text: @tr("Add a channel"); }
     HorizontalLayout {
-        padding-left: 16px;
         alignment: start;
         Button {
             text: @tr("Load servers and channels");
@@ -85,7 +85,6 @@ export component DestinationsPage inherits PageFrame {
         }
     }
     HorizontalLayout {
-        padding-left: 16px;
         alignment: start;
         Button {
             text: @tr("Add");
@@ -95,7 +94,6 @@ export component DestinationsPage inherits PageFrame {
         }
     }
     Hint {
-        x: 16px;
         text: @tr("Only servers the bot has joined are listed. The bot needs View Channels, Send Messages and Embed Links in the channel.");
     }
 }

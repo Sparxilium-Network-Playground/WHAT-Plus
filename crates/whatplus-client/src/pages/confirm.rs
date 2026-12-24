@@ -35,7 +35,7 @@ pub fn init(ui: &AppWindow) {
     }
 }
 
-/// 顯示確認對話框；使用者按下確認（`accept` 為按鈕文字）後才執行 `on_accept`。
+/// 顯示確認對話框（目前都用在刪除、放棄變更，確認按鈕是紅色）；使用者按下確認（`accept` 為按鈕文字）後才執行 `on_accept`。
 pub fn ask(ctx: &Ctx, question: &str, accept: &str, on_accept: impl FnOnce() + 'static) {
     let Some(ui) = ctx.ui.upgrade() else { return };
     PENDING.with(|p| *p.borrow_mut() = Some(Box::new(on_accept)));

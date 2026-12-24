@@ -1,6 +1,6 @@
 // 價格表：伺服器用來計算費用的價格表、立即更新、每日自動更新。
 import { Theme } from "../theme.slint";
-import { Button, CheckBox, SpinBox } from "std-widgets.slint";
+import { Button, CheckBox, TimeField } from "../widgets/controls.slint";
 import { PricingData, StatusBar } from "../state.slint";
 import { PageFrame, SectionHeader, FormRow, Panel, Hint } from "../widgets/common.slint";
 import { PriceList } from "../widgets/price_list.slint";
@@ -66,32 +66,16 @@ export component PricingPage inherits PageFrame {
     FormRow {
         label: @tr("Time");
         hint: @tr("Server time zone");
-        SpinBox {
-            width: 90px;
-            minimum: 0;
-            maximum: 23;
+        TimeField {
             enabled: PricingData.auto-update;
-            value <=> PricingData.hour;
-        }
-        Text {
-            text: ":";
-            color: Theme.text;
-            vertical-alignment: center;
-        }
-        SpinBox {
-            width: 90px;
-            minimum: 0;
-            maximum: 59;
-            enabled: PricingData.auto-update;
-            value <=> PricingData.minute;
+            hour <=> PricingData.hour;
+            minute <=> PricingData.minute;
         }
     }
     Hint {
-        x: 16px;
         text: @tr("Off by default: the server only contacts the price list website when you choose to. If an update fails, the server keeps using the current price list and tries again the next day.");
     }
     HorizontalLayout {
-        padding-left: 16px;
         alignment: start;
         Button {
             text: @tr("Save");

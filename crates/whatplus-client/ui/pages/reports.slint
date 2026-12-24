@@ -1,6 +1,7 @@
 // 分析 › 用量報表：每小時／日／週／月、範圍、費用或 token 圖表、可排序表格。
-import { ComboBox, StandardTableView } from "std-widgets.slint";
+import { StandardTableView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
+import { ComboBox } from "../widgets/controls.slint";
 import { Analysis, ReportData } from "../analysis_state.slint";
 import { Panel } from "../widgets/common.slint";
 import { BarChart } from "../widgets/bar_chart.slint";
@@ -58,10 +59,10 @@ export component ReportsPage inherits VerticalLayout {
             { title: @tr("Models"), min-width: 120px, horizontal-stretch: 1 },
             { title: @tr("Input"), min-width: 80px },
             { title: @tr("Output"), min-width: 90px },
-            { title: @tr("Cache write"), min-width: 105px },
+            { title: @tr("Cache write"), min-width: 120px },
             { title: @tr("Cache read"), min-width: 115px },
             { title: @tr("Total tokens"), min-width: 120px },
-            { title: @tr("Cost (USD)"), min-width: 95px },
+            { title: @tr("Cost (USD)"), min-width: 128px },
         ];
         rows: ReportData.rows;
         sort-ascending(index) => { ReportData.sort(index, true); }

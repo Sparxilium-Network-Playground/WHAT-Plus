@@ -1,6 +1,6 @@
 # 開發說明
 
-> 最後修改：2026-12-17 ｜ 基於 commit：`e921f47`
+> 最後修改：2026-12-25 ｜ 基於 commit：`f0231dc`
 
 使用者文件：[INSTALL.md](INSTALL.md)（安裝、更新、常見問題）、[CLIENT-GUIDE.md](CLIENT-GUIDE.md)、[SERVER-TUI.md](SERVER-TUI.md)、[AGENT-TUI.md](AGENT-TUI.md)、[REMOTE-AGENT.md](REMOTE-AGENT.md)。
 
@@ -79,8 +79,8 @@ ui/
   app.slint            主視窗：自訂標題列＋側邊導覽（依面板）＋頁面；視窗沒有系統外框（no-frame），邊緣有調整大小的細條
   state.slint          前後端介面：每頁一個 global；Nav 有目前的面板（分析／管理）與側邊欄開關
   analysis_state.slint 分析面板的 global（篩選、總覽、報表、專案／Session、計費區塊）
-  theme.slint          色彩與尺寸
-  widgets/             common（PageFrame、FormRow、CheckList、ContentOptions、ListRow）、sidebar、title_bar（WindowCtl）、analysis（統計卡、頁首篩選、目前區塊卡片）、bar_chart、pie_chart（環圈圖：每塊的 SVG path 由 `src/analysis/share.rs` 算好，Slint 用 `Path` 疊起來）、range_bar（總覽的範圍快速選擇與自訂日期，用 std-widgets 的 `DatePickerPopup`）、confirm_dialog、discord_embed
+  theme.slint          色彩與尺寸：兩種風格（極簡線條／圓潤柔和）× 深淺色，顏色用 `c(極簡深, 極簡淺, 圓潤深, 圓潤淺)` 選取
+  widgets/             common（PageFrame、FormRow、ListRow）、controls（自製的 Button、LineEdit、CheckBox、ComboBox、SpinBox、TimeField）、choices（Chip、ChoiceGrid、CheckGrid、Switch、TabBar、ConfirmSend）、icons、report_options（立即發送與排程共用的報告內容、範圍、頻道、底部動作列）、preview_pane、sidebar、title_bar（WindowCtl）、analysis（統計卡、頁首篩選、目前區塊卡片）、bar_chart、pie_chart（環圈圖：每塊的 SVG path 由 `src/analysis/share.rs` 算好，Slint 用 `Path` 疊起來）、range_bar（總覽的範圍快速選擇與自訂日期，用 std-widgets 的 `DatePickerPopup`）、confirm_dialog、discord_embed
   pages/               每頁一個檔案
 lang/zh_TW/LC_MESSAGES/whatplus-client.po
 src/
@@ -96,7 +96,12 @@ src/
 ```
 
 - `.slint` 字串用 `@tr("English")`，翻譯放 `.po`（不使用 msgctxt）。新增或修改 `@tr` 後要同步更新 `.po`。
-- 確認對話框（刪除、立即發送）用程式內的 `widgets/confirm_dialog.slint`，顏色跟著深淺色主題；系統訊息框在深色主題下是白色的。對話框不阻塞事件迴圈，`pages/confirm.rs` 保存按下確認後要執行的 closure。只有 UI 建立前的啟動錯誤仍用系統訊息框。
+- 控制項用 `widgets/controls.slint` 與 `choices.slint`，不要直接用 std-widgets 的 Button、ComboBox 等（形狀與配色配合不了兩種風格）。仍使用 std-widgets 的只有 ScrollView、ListView、StandardTableView、TextEdit、DatePickerPopup。
+- 發送報告用 `ConfirmSend` 在原位確認：第一次按下後 0.5 秒內不接受「確定發送」，避免連按兩下直接送出；設定一有變更就把 `armed` 設回 false。
+- 預覽由 `pages/live_preview.rs` 自動更新：最後一次變更後 350 ms 才送請求，只採用最新一次的回應，並用 `Ctx::call_quiet`（不顯示「處理中」、不停用按鈕）。
+- 下次送出與期間日期由 `schedule_time.rs` 依伺服器時區在客戶端計算，只用來顯示。規則要與伺服器的 `report/period.rs` 一致。
+- 排程表單載入時記下 `Cache::schedule_baseline`，與目前表單比較就知道有沒有未儲存的變更。
+- 確認對話框（刪除、放棄變更）用程式內的 `widgets/confirm_dialog.slint`，顏色跟著深淺色主題；系統訊息框在深色主題下是白色的。對話框不阻塞事件迴圈，`pages/confirm.rs` 保存按下確認後要執行的 closure。只有 UI 建立前的啟動錯誤仍用系統訊息框。
 - 視窗沒有系統外框，`window.rs` 在第一個視窗事件時請 DWM 畫圓角（`set_corner_preference`，Windows 11）；`app.slint` 的外框線也用 8px 圓角配合。
 - 有表格（`StandardTableView`）的頁面會算出有限的最大寬度，Slint 會把視窗縮到最小寬度；`app.slint` 在這些頁面設 `max-width` 解除限制。新增有表格的頁面時也要加。
 - **不要把多個頁面寫進同一個檔案**：新增頁面時，各加一個 `ui/pages/*.slint` 與 `src/pages/*.rs`。
@@ -109,6 +114,7 @@ src/
 - `GetDiagnostics` → `Diagnostics { text }`（2026-11-29 加入，沒有升版）：伺服器組出純文字除錯資料（`api/admin_diagnostics.rs`）：狀態、價格表、機器、各機器／來源／模型的紀錄統計（`db/diagnostics.rs`），以及最近的 log。daemon 的 log 除了 stdout，另一份不含色碼的留在記憶體（`logbuf.rs`，最多 2000 行）。不放任何祕密：不讀 `daemon.restart_request`、Discord token 或公鑰內容。客戶端的「匯出除錯記錄」（`pages/debug_export.rs`）把這份資料和客戶端自己的記錄（`debug_log.rs`，每個請求只記種類與結果，不記內容）存成一個文字檔。
 - `PreviewSchedule { schedule, language }`、`RunSchedule { schedule }`（2026-12-03 加入，沒有升版）：用表單上的排程（可以還沒儲存）產生或發送最近一期的報告（`latest_due` → `scheduled_period`），不更新排程的執行紀錄。預覽不需要頻道。
 - `Response::Preview` 新增 `embed: Option<EmbedPreview>`（標題、描述、色條顏色、各欄位、頁尾，與送到 Discord 的 embed 相同；serde 預設 `None`）。客戶端用 `StyledText` 解析 Discord Markdown 畫出 Discord 樣式的預覽（`widgets/discord_embed.slint`、`src/embed.rs`）；舊版伺服器沒有這個欄位時改顯示純文字。預設字型的中文沒有粗體字面，粗體只對英數字有效。
+- `Schedule.last_result`（0.2.16 加入，沒有升版，serde 預設 `None`）：最近一次執行的結果。`last_run_at` 在「等待第一次發送」（`RUN_WAITING`）與「錯過」（`RUN_MISSED`）時也會更新，所以要看 `last_result` 才知道有沒有送出。
 - `ReportContent` 新增 `models`（各模型列出方式）、`compare`（與上一期比較，預設開）、`filter`（`what_query::AnalysisFilter`，只統計部分機器與工具）；都有 serde 預設值，舊的排程設定與舊版客戶端仍可讀取。舊版伺服器會忽略這些欄位。
 - `Analyze { query, filter }` → `Analysis { result, timezone, machines }`（2026-12-03 加入，沒有升版）：分析面板的資料。`query` 是 `what_query::AnalysisQuery`（總覽、期間報表、專案、Session、計費區塊），`filter` 是來源與機器（空的代表全部）。伺服器只讀需要的期間（`what_query::needed_since`），依機器篩選後用 `what_query::run` 計算，時區用伺服器設定、一週從週一開始。Session 最多回傳最近的 5000 個，計費區塊只看最近 180 天。客戶端不保存紀錄，每次換頁或改篩選都重新查詢，較舊的回應直接丟棄。總覽查詢 `Overview { range_days, range }`：`range`（`RangePreset`，含 2026-12-04 加入的 `Between { since, until }` 自訂區間）有值時以它為準，最長 366 天；最近 N 天只送 `range_days`，舊版伺服器也看得懂。舊版伺服器會忽略 `range`，客戶端比對回傳的每日序列頭尾，對不上就提示更新伺服器。範圍只有一天時，`Overview` 另外帶 `hourly_series`（`what_core::report::hourly_series`，當地時間 0–23 時各一筆；2026-12-06 加入，其他範圍不送這個欄位），客戶端改畫每小時圖；收到單日範圍卻沒有這個欄位，代表是舊版伺服器。用量報表的每小時粒度用 `Hours { range }` → `Hours { report: HourlyReport }`（2026-12-06 加入；`rows` 為有用量的小時、由新到舊，`series` 為範圍內每天 24 小時、由舊到新），範圍 1～31 天（`what_query::MAX_HOURLY_DAYS`）；舊版伺服器不認得這個查詢，會回錯誤。
 - 伺服器收到看不懂的請求（完整讀完但 JSON 解析失敗，例如較新的客戶端送來新的請求）時回 `Error`，不中斷連線。2026-11-29 之前的伺服器會直接斷線，所以仍要先升級伺服器。

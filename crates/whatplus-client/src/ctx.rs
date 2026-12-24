@@ -18,6 +18,12 @@ pub struct Cache {
     pub guilds: Vec<DiscordGuild>,
     /// 來源機器名稱（報告篩選用）。
     pub machines: Vec<String>,
+    /// 伺服器時區（IANA 名稱）。
+    pub timezone: String,
+    /// 排程表單載入時的內容，用來判斷有沒有未儲存的變更。
+    pub schedule_baseline: Option<Schedule>,
+    /// 使用者按了「新增排程」，表單不是停在既有的排程上。
+    pub creating_schedule: bool,
 }
 
 #[derive(Clone)]
@@ -103,12 +109,23 @@ impl Ctx {
         done: impl FnOnce(&Ctx, &AppWindow, Result<Response, String>) + Send + 'static,
     ) {
         self.set_busy(true);
+        self.call_quiet(req, move |ctx, ui, result| {
+            ctx.set_busy(false);
+            done(ctx, ui, result);
+        });
+    }
+
+    /// 同 `call_result`，但不顯示「處理中」也不停用按鈕（自動更新的預覽用）。
+    pub fn call_quiet(
+        &self,
+        req: Request,
+        done: impl FnOnce(&Ctx, &AppWindow, Result<Response, String>) + Send + 'static,
+    ) {
         let ctx = self.clone();
         let kind = debug_log::request_kind(&req);
         let started = std::time::Instant::now();
         self.backend
             .spawn(self.backend.request(req), move |result| {
-                ctx.set_busy(false);
                 let ms = started.elapsed().as_millis();
                 match &result {
                     Ok(_) => debug_log::record("DEBUG", &format!("{kind}: ok ({ms} ms)")),

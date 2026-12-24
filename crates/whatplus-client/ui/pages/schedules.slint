@@ -1,171 +1,246 @@
-// 排程：左側清單、右側編輯表單。
+// 排程：左側清單（含下次送出時間），右側分成「時間與頻道／報告內容／預覽」三個分頁。
+import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { Button, ComboBox, LineEdit, SpinBox, CheckBox } from "std-widgets.slint";
-import { ScheduleData, StatusBar } from "../state.slint";
-import { PageFrame, SectionHeader, FormRow, Panel, Hint, CheckList, ContentOptions, FilterOptions, ListRow } from "../widgets/common.slint";
-import { DiscordMessage } from "../widgets/discord_embed.slint";
+import { ScheduleData, ScheduleRow, StatusBar } from "../state.slint";
+import { Button, LineEdit, TimeField } from "../widgets/controls.slint";
+import { ChoiceGrid, ConfirmSend, Switch, TabBar } from "../widgets/choices.slint";
+import { Icon, Icons } from "../widgets/icons.slint";
+import { Hint, Panel } from "../widgets/common.slint";
+import { ChannelList, ContentOptions, FooterBar, GroupLabel, ScopeOptions } from "../widgets/report_options.slint";
+import { PreviewPane } from "../widgets/preview_pane.slint";
 
-component ScheduleForm inherits VerticalLayout {
-    spacing: Theme.gap;
-    SectionHeader {
-        text: ScheduleData.selected < 0 ? @tr("New schedule") : @tr("Edit schedule");
-    }
-    FormRow {
-        label: @tr("Name");
-        LineEdit {
-            width: 240px;
-            text <=> ScheduleData.name;
-        }
-    }
-    FormRow {
-        label: @tr("Repeat");
-        ComboBox {
-            width: 160px;
-            model: [@tr("Daily"), @tr("Weekly"), @tr("Monthly")];
-            current-index <=> ScheduleData.kind-index;
-        }
-        if ScheduleData.kind-index == 1: ComboBox {
-            width: 120px;
-            model: [@tr("Monday"), @tr("Tuesday"), @tr("Wednesday"), @tr("Thursday"), @tr("Friday"), @tr("Saturday"), @tr("Sunday")];
-            current-index <=> ScheduleData.weekday-index;
-        }
-    }
-    FormRow {
-        label: @tr("Time");
-        hint: @tr("Server time zone");
-        SpinBox {
-            width: 90px;
-            minimum: 0;
-            maximum: 23;
-            value <=> ScheduleData.hour;
-        }
-        Text {
-            text: ":";
-            color: Theme.text;
-            vertical-alignment: center;
-        }
-        SpinBox {
-            width: 90px;
-            minimum: 0;
-            maximum: 59;
-            value <=> ScheduleData.minute;
-        }
-    }
-    Hint {
-        x: 16px;
-        text: ScheduleData.kind-index == 0 ? @tr("Sends the previous day.") : ScheduleData.kind-index == 1 ? @tr("Sends the previous 7 days.") : @tr("Sends on the 1st of each month, covering the previous month.");
-    }
-    FormRow {
-        label: @tr("Contents");
-        ContentOptions {
-            content <=> ScheduleData.content;
-        }
-    }
-    FormRow {
-        label: @tr("Include");
-        FilterOptions {
-            sources <=> ScheduleData.filter-sources;
-            machines <=> ScheduleData.filter-machines;
-        }
-    }
-    FormRow {
-        label: @tr("Channels");
-        CheckList {
-            items <=> ScheduleData.destinations;
-            empty-text: @tr("No channels yet. Add one under Discord channels.");
-        }
-    }
-    FormRow {
-        label: @tr("Enabled");
-        CheckBox {
-            checked <=> ScheduleData.enabled;
-        }
+component ScheduleItem inherits Rectangle {
+    in property <ScheduleRow> entry;
+    property <bool> selected: root.entry.id == ScheduleData.selected;
+    height: 56px;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: root.selected ? Theme.selected-border : transparent;
+    background: root.selected ? Theme.selected : ta.has-hover ? Theme.nav-hover : transparent;
+    accessible-role: button;
+    accessible-label: root.entry.name;
+    accessible-checked: root.selected;
+    accessible-action-default => { ScheduleData.select(root.entry.id); }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { ScheduleData.select(root.entry.id); }
     }
     HorizontalLayout {
-        padding-left: 16px;
-        spacing: 8px;
-        alignment: start;
-        Button {
-            text: @tr("Save");
-            primary: true;
-            enabled: !StatusBar.busy;
-            clicked => { ScheduleData.save(); }
-        }
-        if ScheduleData.selected >= 0: Button {
-            text: @tr("Delete");
-            clicked => { ScheduleData.delete(); }
-        }
-        Rectangle { width: 16px; }
-        ComboBox {
-            width: 140px;
-            model: ["English", "繁體中文"];
-            current-index <=> ScheduleData.preview-language-index;
-            selected => {
-                if ScheduleData.preview != "" {
-                    ScheduleData.preview-report();
-                }
-            }
-        }
-        Button {
-            text: @tr("Preview");
-            enabled: !StatusBar.busy;
-            clicked => { ScheduleData.preview-report(); }
-        }
-        Button {
-            text: @tr("Send now");
-            enabled: !StatusBar.busy;
-            clicked => { ScheduleData.run-now(); }
-        }
-    }
-    Hint {
-        x: 16px;
-        text: @tr("Preview and Send now use the settings above (no need to save first) and cover the most recent period this schedule reports on. Send now does not change the schedule's last run.");
-    }
-    if ScheduleData.preview != "" && ScheduleData.embed.valid: DiscordMessage {
-        embed: ScheduleData.embed;
-    }
-    if ScheduleData.preview != "" && !ScheduleData.embed.valid: Panel {
+        opacity: root.entry.enabled ? 1 : 0.55;
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 10px;
         VerticalLayout {
-            padding: 12px;
-            TextInput {
-                text: ScheduleData.preview;
-                read-only: true;
-                color: Theme.text;
-                wrap: word-wrap;
-                single-line: false;
+            alignment: center;
+            Rectangle {
+                width: 30px;
+                height: 30px;
+                border-radius: Theme.small-radius + 2px;
+                background: Theme.tile;
+                Icon { commands: Icons.clock; color: Theme.tile-text; }
             }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text { text: root.entry.name; color: Theme.text; font-weight: 700; overflow: elide; }
+            Text { text: root.entry.summary; color: Theme.text-muted; font-size: Theme.font-small; overflow: elide; }
+        }
+        Text {
+            text: root.entry.next;
+            color: Theme.text-muted;
+            font-size: Theme.font-small;
+            vertical-alignment: center;
         }
     }
 }
 
-export component SchedulesPage inherits PageFrame {
-    title: @tr("Schedules");
-    HorizontalLayout {
-        spacing: 8px;
+component Fact inherits VerticalLayout {
+    in property <string> key;
+    in property <string> value;
+    spacing: 2px;
+    Text { text: root.key; color: Theme.text-muted; font-size: Theme.font-small; }
+    Text { text: root.value; color: Theme.text; font-weight: 700; }
+}
+
+component TimeTab inherits ScrollView {
+    VerticalLayout {
         alignment: start;
+        padding-right: 12px;
+        spacing: 8px;
+        Panel {
+            background: Theme.field-bg;
+            HorizontalLayout {
+                padding: 14px;
+                spacing: 20px;
+                alignment: start;
+                Fact { key: @tr("Next send"); value: ScheduleData.next-run; }
+                Fact { key: @tr("Report covers"); value: ScheduleData.coverage; }
+                Fact { key: @tr("Last result"); value: ScheduleData.last-run; }
+            }
+        }
+        Rectangle { height: 8px; }
+        GroupLabel { text: @tr("Repeat"); }
+        ChoiceGrid {
+            options: [@tr("Daily"), @tr("Weekly"), @tr("Monthly")];
+            current-index <=> ScheduleData.kind-index;
+            selected => { ScheduleData.edited(); }
+        }
+        if ScheduleData.kind-index == 1: ChoiceGrid {
+            columns: 7;
+            options: [@tr("Mon"), @tr("Tue"), @tr("Wed"), @tr("Thu"), @tr("Fri"), @tr("Sat"), @tr("Sun")];
+            current-index <=> ScheduleData.weekday-index;
+            selected => { ScheduleData.edited(); }
+        }
+        if ScheduleData.kind-index == 2: Hint {
+            text: @tr("Sends on the 1st of each month, covering the previous month.");
+        }
+        HorizontalLayout {
+            padding-top: 4px;
+            spacing: 10px;
+            alignment: start;
+            Text { text: @tr("Time"); color: Theme.text-muted; vertical-alignment: center; }
+            TimeField {
+                hour <=> ScheduleData.hour;
+                minute <=> ScheduleData.minute;
+                edited => { ScheduleData.edited(); }
+            }
+            Hint { text: ScheduleData.timezone; vertical-alignment: center; wrap: no-wrap; }
+        }
+        Rectangle { height: 8px; }
+        GroupLabel { text: @tr("Send to"); }
+        ChannelList {
+            items <=> ScheduleData.destinations;
+            edited => { ScheduleData.edited(); }
+        }
+        Hint { text: @tr("Each channel receives the report in its own language."); }
+    }
+}
+
+component ContentTab inherits ScrollView {
+    VerticalLayout {
+        alignment: start;
+        padding-right: 12px;
+        spacing: 8px;
+        ContentOptions {
+            content <=> ScheduleData.content;
+            edited => { ScheduleData.edited(); }
+        }
+        Rectangle { height: 8px; }
+        ScopeOptions {
+            sources <=> ScheduleData.filter-sources;
+            machines <=> ScheduleData.filter-machines;
+            summary: ScheduleData.scope-summary;
+            edited => { ScheduleData.edited(); }
+        }
+    }
+}
+
+component Editor inherits VerticalLayout {
+    VerticalLayout {
+        vertical-stretch: 1;
+        padding: Theme.page-padding;
+        padding-bottom: 8px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 12px;
+            LineEdit {
+                plain: true;
+                font-size: Theme.font-title;
+                font-weight: 700;
+                placeholder-text: @tr("Schedule name");
+                text <=> ScheduleData.name;
+                edited => { ScheduleData.edited(); }
+            }
+            VerticalLayout {
+                alignment: center;
+                Switch {
+                    label: @tr("Enabled");
+                    checked: ScheduleData.enabled;
+                    toggled => { ScheduleData.enabled = !ScheduleData.enabled; ScheduleData.edited(); }
+                }
+            }
+            if ScheduleData.selected >= 0: Button {
+                text: @tr("Delete");
+                icon: Icons.trash;
+                icon-only: true;
+                danger: true;
+                enabled: !StatusBar.busy;
+                clicked => { ScheduleData.delete(); }
+            }
+        }
+        TabBar {
+            tabs: [@tr("Time and channels"), @tr("Report contents"), @tr("Preview")];
+            current-index <=> ScheduleData.tab;
+            selected => { ScheduleData.edited(); }
+        }
+        if ScheduleData.tab == 0: TimeTab { vertical-stretch: 1; }
+        if ScheduleData.tab == 1: ContentTab { vertical-stretch: 1; }
+        if ScheduleData.tab == 2: PreviewPane {
+            vertical-stretch: 1;
+            title: @tr("Most recent period of this schedule");
+            text: ScheduleData.preview;
+            embed: ScheduleData.embed;
+            loading: ScheduleData.preview-loading;
+            error: ScheduleData.preview-error;
+            language-index <=> ScheduleData.preview-language-index;
+            language-changed => { ScheduleData.edited(); }
+        }
+    }
+    FooterBar {
+        Text {
+            horizontal-stretch: 1;
+            text: ScheduleData.armed ? @tr("Send the most recent period to: {}", ScheduleData.selected-names) : ScheduleData.selected-count == 0 ? @tr("Turn on at least one channel.") : ScheduleData.dirty ? @tr("There are unsaved changes") : "";
+            color: ScheduleData.armed ? Theme.text : Theme.warning;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        ConfirmSend {
+            text: @tr("Send a test");
+            enabled: !StatusBar.busy && ScheduleData.selected-count > 0;
+            armed <=> ScheduleData.armed;
+            confirmed => { ScheduleData.run-now(); }
+        }
+        if !ScheduleData.armed: Button {
+            text: @tr("Save");
+            primary: true;
+            enabled: !StatusBar.busy && ScheduleData.dirty && ScheduleData.selected-count > 0;
+            clicked => { ScheduleData.save(); }
+        }
+    }
+}
+
+export component SchedulesPage inherits HorizontalLayout {
+    init => { ScheduleData.opened(); }
+    VerticalLayout {
+        width: 290px;
+        padding: 8px;
+        spacing: 8px;
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-top: 8px;
+            Text { text: @tr("Schedules"); color: Theme.text; font-weight: 700; }
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: start;
+                spacing: 4px;
+                for row in ScheduleData.rows: ScheduleItem { entry: row; }
+                if ScheduleData.rows.length == 0: HorizontalLayout {
+                    padding-left: 10px;
+                    Hint { text: @tr("No schedules yet."); }
+                }
+            }
+        }
         Button {
+            horizontal-stretch: 1;
             text: @tr("New schedule");
+            icon: Icons.plus;
             clicked => { ScheduleData.new-schedule(); }
         }
-        Button {
-            text: @tr("Refresh");
-            clicked => { ScheduleData.refresh(); }
-        }
     }
-    Panel {
-        VerticalLayout {
-            padding: 6px;
-            for row in ScheduleData.rows: ListRow {
-                title: row.name;
-                detail: row.summary + "  ·  " + row.last-run;
-                selected: row.id == ScheduleData.selected;
-                dimmed: !row.enabled;
-                clicked => { ScheduleData.select(row.id); }
-            }
-            if ScheduleData.rows.length == 0: Hint {
-                text: @tr("No schedules yet.");
-            }
-        }
-    }
-    ScheduleForm { }
+    Rectangle { width: 1px; background: Theme.divider; }
+    Editor { horizontal-stretch: 1; }
 }

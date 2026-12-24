@@ -1,0 +1,78 @@
+// 報告預覽：跟著設定自動更新的 Discord 訊息，加上語言切換、更新中與錯誤狀態。
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Embed } from "../state.slint";
+import { Chip } from "choices.slint";
+import { Hint, Panel } from "common.slint";
+import { DiscordMessage } from "discord_embed.slint";
+import { GroupLabel } from "report_options.slint";
+
+export component PreviewPane inherits VerticalLayout {
+    in property <string> title;
+    in property <string> text;
+    in property <Embed> embed;
+    in property <bool> loading;
+    in property <string> error;
+    // 發送語言已經指定時不需要選
+    in property <bool> show-language: true;
+    in-out property <int> language-index;
+    callback language-changed();
+    spacing: 10px;
+    HorizontalLayout {
+        height: 32px;
+        spacing: 6px;
+        GroupLabel {
+            text: root.loading ? root.title + " · " + @tr("updating") : root.title;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        if root.show-language: Chip {
+            horizontal-stretch: 0;
+            text: "English";
+            checked: root.language-index == 0;
+            clicked => { root.language-index = 0; root.language-changed(); }
+        }
+        if root.show-language: Chip {
+            horizontal-stretch: 0;
+            text: "繁體中文";
+            checked: root.language-index == 1;
+            clicked => { root.language-index = 1; root.language-changed(); }
+        }
+    }
+    ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            alignment: start;
+            padding-right: 12px;
+            if root.error != "": Panel {
+                border-color: Theme.danger;
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 4px;
+                    Text { text: @tr("Cannot create the preview"); color: Theme.text; font-weight: 700; }
+                    Text { text: root.error; color: Theme.text-muted; wrap: word-wrap; min-height: self.preferred-height; }
+                }
+            }
+            if root.error == "" && root.text == "": Hint {
+                text: root.loading ? @tr("Loading…") : "";
+            }
+            if root.error == "" && root.text != "" && root.embed.valid: DiscordMessage {
+                opacity: root.loading ? 0.6 : 1;
+                embed: root.embed;
+            }
+            // 舊版伺服器只有純文字。
+            if root.error == "" && root.text != "" && !root.embed.valid: Panel {
+                VerticalLayout {
+                    padding: 12px;
+                    TextInput {
+                        text: root.text;
+                        read-only: true;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                        single-line: false;
+                    }
+                }
+            }
+        }
+    }
+}

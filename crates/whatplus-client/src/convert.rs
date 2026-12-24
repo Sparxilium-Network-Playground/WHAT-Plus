@@ -67,17 +67,34 @@ pub fn language_from_index(i: i32) -> Language {
     if i == 1 { Language::ZhTw } else { Language::En }
 }
 
-pub fn destination_label(d: &Destination) -> String {
-    format!("{}  ({} / #{})", d.name, d.guild_name, d.channel_name)
+/// 頻道的次要說明：Server、頻道（與名稱不同時）、報告語言、是否停用。
+fn destination_detail(d: &Destination, zh: bool) -> String {
+    let mut parts = vec![d.guild_name.clone()];
+    let channel = format!("#{}", d.channel_name);
+    if channel != d.name {
+        parts.push(channel);
+    }
+    parts.push(
+        match d.language {
+            Language::ZhTw => "繁體中文",
+            _ => "English",
+        }
+        .into(),
+    );
+    if !d.enabled {
+        parts.push(crate::i18n::pick(zh, "disabled", "已停用"));
+    }
+    parts.join(" · ")
 }
 
 /// 目的地勾選清單；保留 `checked` 中已勾選的 id。
-pub fn destination_checks(dests: &[Destination], checked: &[i64]) -> ModelRc<CheckItem> {
+pub fn destination_checks(dests: &[Destination], checked: &[i64], zh: bool) -> ModelRc<CheckItem> {
     let items: Vec<CheckItem> = dests
         .iter()
         .map(|d| CheckItem {
             id: d.id as i32,
-            label: SharedString::from(destination_label(d)),
+            label: SharedString::from(d.name.as_str()),
+            detail: destination_detail(d, zh).into(),
             checked: checked.contains(&d.id),
         })
         .collect();
@@ -90,6 +107,15 @@ pub fn checked_ids(model: &ModelRc<CheckItem>) -> Vec<i64> {
         .iter()
         .filter(|c| c.checked)
         .map(|c| c.id as i64)
+        .collect()
+}
+
+pub fn checked_names(model: &ModelRc<CheckItem>) -> Vec<String> {
+    use slint::Model;
+    model
+        .iter()
+        .filter(|c| c.checked)
+        .map(|c| c.label.to_string())
         .collect()
 }
 

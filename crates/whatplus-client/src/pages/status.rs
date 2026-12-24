@@ -16,6 +16,12 @@ pub fn refresh(ctx: &Ctx) {
         let Response::Status { status: s } = resp else {
             return;
         };
+        if ctx.cache().timezone != s.timezone {
+            // 下次送出時間與期間都以伺服器時區計算。
+            ctx.cache().timezone = s.timezone.clone();
+            super::push::update_labels(ctx, ui);
+            super::schedules::update_rows(ctx, ui);
+        }
         let dash = |v: Option<String>| v.unwrap_or_else(|| "-".into());
         let websocket = websocket_text(ctx, s.websocket.as_ref());
         let rows = [

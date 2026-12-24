@@ -1,0 +1,233 @@
+// 「立即發送」與「排程」共用：小標題、報告內容、統計範圍、要發送的頻道。
+// 使用者改了任何設定都會呼叫 edited，由 Rust 端更新摘要文字與預覽。
+import { Theme } from "../theme.slint";
+import { CheckItem, Content } from "../state.slint";
+import { Button, ComboBox, LineEdit, SpinBox } from "controls.slint";
+import { CheckGrid, Chip, Switch } from "choices.slint";
+import { Hint, Panel } from "common.slint";
+
+export component GroupLabel inherits Text {
+    color: Theme.text-muted;
+    font-size: Theme.font-small + 1px;
+    font-weight: 700;
+    vertical-alignment: center;
+}
+
+// 報告內容：按下就切換的按鈕，加上各模型要列出哪些。
+export component ContentOptions inherits VerticalLayout {
+    in-out property <Content> content;
+    callback edited();
+    // 控制項被操作後會失去 binding；用本地屬性雙向綁定，content 從外面換掉時（例如開啟別的排程）再同步。
+    property <int> model-mode: root.content.model-mode;
+    property <int> model-top: root.content.model-top;
+    property <string> model-min-cost: root.content.model-min-cost;
+    changed content => {
+        root.model-mode = root.content.model-mode;
+        root.model-top = root.content.model-top;
+        root.model-min-cost = root.content.model-min-cost;
+    }
+    spacing: 6px;
+    HorizontalLayout {
+        spacing: 6px;
+        Chip {
+            preferred-width: 0;
+            multi: true;
+            text: @tr("Cost and tokens");
+            checked: root.content.totals;
+            clicked => { root.content.totals = !root.content.totals; root.edited(); }
+        }
+        Chip {
+            preferred-width: 0;
+            multi: true;
+            text: @tr("Comparison");
+            enabled: root.content.totals;
+            checked: root.content.compare;
+            clicked => { root.content.compare = !root.content.compare; root.edited(); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        Chip {
+            preferred-width: 0;
+            multi: true;
+            text: @tr("Token details");
+            checked: root.content.tokens;
+            clicked => { root.content.tokens = !root.content.tokens; root.edited(); }
+        }
+        Chip {
+            preferred-width: 0;
+            multi: true;
+            text: @tr("By tool");
+            checked: root.content.by-tool;
+            clicked => { root.content.by-tool = !root.content.by-tool; root.edited(); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        Chip {
+            preferred-width: 0;
+            multi: true;
+            text: @tr("By model");
+            checked: root.content.by-model;
+            clicked => { root.content.by-model = !root.content.by-model; root.edited(); }
+        }
+        Chip {
+            preferred-width: 0;
+            multi: true;
+            text: @tr("By machine");
+            checked: root.content.by-machine;
+            clicked => { root.content.by-machine = !root.content.by-machine; root.edited(); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        Chip {
+            preferred-width: 0;
+            multi: true;
+            text: @tr("Top projects");
+            checked: root.content.top-projects;
+            clicked => { root.content.top-projects = !root.content.top-projects; root.edited(); }
+        }
+        Rectangle { min-width: 34px; preferred-width: 0; horizontal-stretch: 1; }
+    }
+    if root.content.by-model: HorizontalLayout {
+        padding-top: 4px;
+        spacing: 8px;
+        Text {
+            text: @tr("Models listed");
+            color: Theme.text-muted;
+            font-size: Theme.font-small + 1px;
+            vertical-alignment: center;
+        }
+        ComboBox {
+            model: [@tr("Top models by cost"), @tr("All models"), @tr("Models costing at least")];
+            current-index <=> root.model-mode;
+            selected => { root.content.model-mode = root.model-mode; root.edited(); }
+        }
+        if root.model-mode == 0: SpinBox {
+            minimum: 1;
+            maximum: 50;
+            value <=> root.model-top;
+            edited(v) => { root.content.model-top = v; root.edited(); }
+        }
+        if root.model-mode == 2: Text {
+            text: "US$";
+            color: Theme.text-muted;
+            vertical-alignment: center;
+        }
+        if root.model-mode == 2: LineEdit {
+            width: 70px;
+            input-type: decimal;
+            text <=> root.model-min-cost;
+            edited(v) => { root.content.model-min-cost = v; root.edited(); }
+        }
+    }
+    if root.content.by-model && root.model-mode != 1: Hint {
+        text: @tr("Others are grouped as \"Other\".");
+    }
+}
+
+// 統計範圍：平常只顯示一行摘要，按「調整」才展開。全部勾選或全部不勾都代表不限。
+export component ScopeOptions inherits VerticalLayout {
+    in-out property <[CheckItem]> sources;
+    in-out property <[CheckItem]> machines;
+    in property <string> summary;
+    callback edited();
+    property <bool> open;
+    spacing: 8px;
+    HorizontalLayout {
+        GroupLabel { text: @tr("Scope"); horizontal-stretch: 1; }
+        Button {
+            text: root.open ? @tr("Done") : @tr("Adjust");
+            clicked => { root.open = !root.open; }
+        }
+    }
+    Text {
+        text: root.summary;
+        color: Theme.text;
+        wrap: word-wrap;
+        min-height: self.preferred-height;
+    }
+    if root.open: VerticalLayout {
+        spacing: 8px;
+        Hint { text: @tr("Tools"); }
+        CheckGrid {
+            columns: 2;
+            items <=> root.sources;
+            edited => { root.edited(); }
+        }
+        Hint { text: @tr("Machines"); }
+        if root.machines.length > 0: CheckGrid {
+            columns: 2;
+            items <=> root.machines;
+            edited => { root.edited(); }
+        }
+        if root.machines.length == 0: Hint { text: @tr("No machines yet."); }
+        Hint { text: @tr("All checked (or none) includes everything, including machines added later."); }
+    }
+}
+
+// 頻道清單：每列一個開關。
+export component ChannelList inherits Panel {
+    in-out property <[CheckItem]> items;
+    callback edited();
+    background: Theme.field-bg;
+    VerticalLayout {
+        padding: 5px;
+        for item[i] in root.items: Rectangle {
+            function toggle() {
+                root.items[i].checked = !item.checked;
+                root.edited();
+            }
+            height: 44px;
+            border-radius: Theme.small-radius;
+            background: ta.has-hover ? Theme.nav-hover : transparent;
+            ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { toggle(); }
+            }
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 10px;
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Text { text: item.label; color: Theme.text; font-weight: 600; overflow: elide; }
+                    Text { text: item.detail; color: Theme.text-muted; font-size: Theme.font-small; overflow: elide; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Switch {
+                        label: item.label;
+                        checked: item.checked;
+                        toggled => { toggle(); }
+                    }
+                }
+            }
+        }
+        if root.items.length == 0: VerticalLayout {
+            padding: 8px;
+            Hint { text: @tr("No channels yet. Add one under Discord channels."); }
+        }
+    }
+}
+
+// 頁面底部的動作列。
+export component FooterBar inherits Rectangle {
+    vertical-stretch: 0;
+    height: 58px;
+    background: Theme.panel-bg;
+    Rectangle {
+        y: 0;
+        height: 1px;
+        background: Theme.divider;
+    }
+    HorizontalLayout {
+        padding: 13px;
+        padding-left: Theme.page-padding;
+        padding-right: Theme.page-padding;
+        spacing: 8px;
+        @children
+    }
+}

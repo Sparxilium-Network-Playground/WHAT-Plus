@@ -63,6 +63,8 @@ export global ConfirmData {
 export struct CheckItem {
     id: int,
     label: string,
+    // 次要說明（頻道清單用）
+    detail: string,
     checked: bool,
 }
 
@@ -121,10 +123,23 @@ export global PushData {
     // 報告篩選：工具（Claude Code、Codex、Antigravity）與機器；全部勾選或全部不勾代表不限。
     in-out property <[CheckItem]> filter-sources: [{ id: 0, label: "Claude Code", checked: true }, { id: 1, label: "Codex", checked: true }, { id: 2, label: "Antigravity", checked: true }];
     in-out property <[CheckItem]> filter-machines;
+    // 由 Rust 依目前的設定產生
+    in property <string> range-label;
+    in property <string> scope-summary;
+    in property <string> selected-names;
+    in property <int> selected-count;
+    in property <string> send-label;
+    // 已按下發送，等待再按一次確認；設定一有變更就取消。
+    in-out property <bool> armed;
     in property <string> preview;
     in property <Embed> embed;
-    callback refresh();
-    callback preview-report();
+    in property <bool> preview-loading;
+    in property <string> preview-error;
+    // 開啟頁面
+    callback opened();
+    // 報告的設定變更（會更新預覽）
+    callback edited();
+    callback channels-edited();
     callback send-report();
 }
 
@@ -132,7 +147,8 @@ export struct ScheduleRow {
     id: int,
     name: string,
     summary: string,
-    last-run: string,
+    // 下次送出時間，停用時為「已停用」
+    next: string,
     enabled: bool,
 }
 
@@ -153,16 +169,33 @@ export global ScheduleData {
     // 報告篩選：工具（Claude Code、Codex、Antigravity）與機器；全部勾選或全部不勾代表不限。
     in-out property <[CheckItem]> filter-sources: [{ id: 0, label: "Claude Code", checked: true }, { id: 1, label: "Codex", checked: true }, { id: 2, label: "Antigravity", checked: true }];
     in-out property <[CheckItem]> filter-machines;
-    callback refresh();
+    // 0 = 時間與頻道、1 = 報告內容、2 = 預覽
+    in-out property <int> tab;
+    // 由 Rust 依表單目前的設定產生
+    in property <bool> dirty;
+    in property <string> next-run;
+    in property <string> coverage;
+    in property <string> last-run;
+    in property <string> timezone;
+    in property <string> scope-summary;
+    in property <string> selected-names;
+    in property <int> selected-count;
+    // 已按下試發，等待再按一次確認；設定一有變更就取消。
+    in-out property <bool> armed;
+    // 開啟頁面
+    callback opened();
+    // 表單或分頁有變動
+    callback edited();
     callback select(int);
     callback new-schedule();
     callback save();
     callback delete();
-    // 預覽與立即試發（用表單目前的設定，不必先儲存）。
+    // 預覽與試發（用表單目前的設定，不必先儲存）。
     in-out property <int> preview-language-index: 0;
     in property <string> preview;
     in property <Embed> embed;
-    callback preview-report();
+    in property <bool> preview-loading;
+    in property <string> preview-error;
     callback run-now();
 }
 
@@ -249,6 +282,8 @@ export global Prefs {
     in-out property <int> language-index;
     // 0 = 深色、1 = 淺色、2 = 跟隨系統
     in-out property <int> theme-index;
+    // 0 = 極簡線條、1 = 圓潤柔和
+    in-out property <int> skin-index;
     in property <string> settings-path;
     callback changed();
     callback export-debug();

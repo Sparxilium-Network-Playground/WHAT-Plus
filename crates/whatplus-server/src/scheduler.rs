@@ -90,18 +90,14 @@ async fn run_one(app: &App, schedule: &Schedule, now: &jiff::Zoned) -> Result<()
     match decide(due_ts, now.timestamp(), last_due, baseline) {
         Decision::Done => Ok(()),
         Decision::Baseline => {
-            store.set_schedule_run(schedule.id, &due_ts.to_string(), "waiting for next run")
+            store.set_schedule_run(schedule.id, &due_ts.to_string(), whatplus_proto::RUN_WAITING)
         }
         Decision::Missed => {
             tracing::warn!(
                 schedule = schedule.id,
                 "missed run at {due}; not sending a late report"
             );
-            store.set_schedule_run(
-                schedule.id,
-                &due_ts.to_string(),
-                "missed (server was offline)",
-            )
+            store.set_schedule_run(schedule.id, &due_ts.to_string(), whatplus_proto::RUN_MISSED)
         }
         Decision::Send => {
             let period = scheduled_period(schedule.kind, &due)?;

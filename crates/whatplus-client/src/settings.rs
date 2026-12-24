@@ -21,6 +21,8 @@ pub struct ClientSettings {
     pub language: String,
     /// 0 = 深色、1 = 淺色、2 = 跟隨系統
     pub theme: i32,
+    /// 0 = 極簡線條、1 = 圓潤柔和
+    pub skin: i32,
 }
 
 impl Default for ClientSettings {
@@ -32,6 +34,7 @@ impl Default for ClientSettings {
             known_hosts: BTreeMap::new(),
             language: "zh-TW".into(),
             theme: 0,
+            skin: 0,
         }
     }
 }

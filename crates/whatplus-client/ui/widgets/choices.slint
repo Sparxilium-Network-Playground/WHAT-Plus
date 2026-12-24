@@ -1,0 +1,267 @@
+// 選擇類控制項：單選／多選按鈕（Chip）、開關（Switch）、分頁列（TabBar）、需要再按一次確認的按鈕。
+import { Theme } from "../theme.slint";
+import { CheckItem } from "../state.slint";
+import { Icon, Icons } from "icons.slint";
+import { Button, FocusRing } from "controls.slint";
+
+// 按下才選取的按鈕。狀態由外面決定（checked 只讀），multi 的選取狀態多一個勾，與單選區分。
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked;
+    in property <bool> multi;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    min-height: 32px;
+    min-width: 34px;
+    preferred-width: row.preferred-width;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    border-radius: Theme.control-radius;
+    border-width: 1px;
+    border-color: root.checked ? Theme.selected-border : Theme.soft ? Theme.panel-border : Theme.button-border;
+    background: root.checked ? Theme.nav-selected : ta.pressed ? Theme.pressed : ta.has-hover ? Theme.nav-hover : transparent;
+    opacity: root.enabled ? 1 : 0.42;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    row := HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 11px;
+        spacing: 6px;
+        alignment: root.multi ? start : center;
+        if root.multi && root.checked: VerticalLayout {
+            alignment: center;
+            Icon { commands: Icons.check; color: Theme.nav-text; size: 13px; }
+        }
+        Text {
+            text: root.text;
+            color: root.checked ? Theme.nav-text : Theme.text-muted;
+            font-weight: root.checked ? 700 : 400;
+            vertical-alignment: center;
+            overflow: elide;
+            min-width: 0;
+        }
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if e.text == " " || e.text == "\n" {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+    if fs.has-focus: FocusRing { }
+}
+
+// 單選：等寬排成幾欄。
+export component ChoiceGrid inherits Rectangle {
+    in property <[string]> options;
+    in property <int> columns: 3;
+    in-out property <int> current-index;
+    callback selected(int);
+    property <length> gap: 6px;
+    property <length> cell: (root.width - (root.columns - 1) * root.gap) / root.columns;
+    property <int> lines: ceil(root.options.length / root.columns);
+    vertical-stretch: 0;
+    min-width: root.columns * 34px;
+    height: root.lines * 32px + max(0, root.lines - 1) * root.gap;
+    for option[i] in root.options: Chip {
+        x: mod(i, root.columns) * (root.cell + root.gap);
+        y: floor(i / root.columns) * (32px + root.gap);
+        width: root.cell;
+        height: 32px;
+        text: option;
+        checked: i == root.current-index;
+        clicked => {
+            root.current-index = i;
+            root.selected(i);
+        }
+    }
+}
+
+// 多選：CheckItem 清單等寬排成幾欄。
+export component CheckGrid inherits Rectangle {
+    in-out property <[CheckItem]> items;
+    in property <int> columns: 3;
+    callback edited();
+    property <length> gap: 6px;
+    property <length> cell: (root.width - (root.columns - 1) * root.gap) / root.columns;
+    property <int> lines: ceil(root.items.length / root.columns);
+    vertical-stretch: 0;
+    height: root.lines * 32px + max(0, root.lines - 1) * root.gap;
+    for item[i] in root.items: Chip {
+        x: mod(i, root.columns) * (root.cell + root.gap);
+        y: floor(i / root.columns) * (32px + root.gap);
+        width: root.cell;
+        height: 32px;
+        multi: true;
+        text: item.label;
+        checked: item.checked;
+        clicked => {
+            root.items[i].checked = !item.checked;
+            root.edited();
+        }
+    }
+}
+
+// 開關。狀態由外面決定（checked 只讀）。
+export component Switch inherits Rectangle {
+    in property <string> label;
+    in property <bool> checked;
+    callback toggled();
+    width: 38px;
+    height: 22px;
+    border-radius: 11px;
+    border-width: 1px;
+    border-color: root.checked ? Theme.good : Theme.text-faint;
+    background: root.checked ? Theme.good : Theme.field-bg;
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.toggled(); }
+    Rectangle {
+        x: root.checked ? parent.width - self.width - 4px : 4px;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: root.checked ? Theme.window-bg : Theme.text-muted;
+        animate x { duration: 100ms; }
+    }
+    fs := FocusScope {
+        key-pressed(e) => {
+            if e.text == " " || e.text == "\n" {
+                root.toggled();
+                return accept;
+            }
+            reject
+        }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+    if fs.has-focus: FocusRing { border-radius: 11px; }
+}
+
+// 分頁列：極簡風格用底線，圓潤風格用膠囊。
+export component TabBar inherits Rectangle {
+    in property <[string]> tabs;
+    in-out property <int> current-index;
+    callback selected(int);
+    height: 38px;
+    background: Theme.soft ? Theme.panel-bg : transparent;
+    border-radius: Theme.soft ? 19px : 0px;
+    function pick(i: int) {
+        if i >= 0 && i < root.tabs.length {
+            root.current-index = i;
+            root.selected(i);
+        }
+    }
+    if !Theme.soft: Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.divider;
+    }
+    HorizontalLayout {
+        alignment: start;
+        padding: Theme.soft ? 4px : 0px;
+        spacing: 2px;
+        for tab[i] in root.tabs: Rectangle {
+            property <bool> current: i == root.current-index;
+            border-radius: Theme.soft ? 15px : Theme.small-radius;
+            background: Theme.soft && self.current ? Theme.nav-selected : ta.has-hover ? Theme.nav-hover : transparent;
+            accessible-role: AccessibleRole.tab;
+            accessible-label: tab;
+            accessible-item-selected: self.current;
+            accessible-action-default => { root.pick(i); }
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                Text {
+                    text: tab;
+                    vertical-alignment: center;
+                    color: current ? Theme.nav-text : Theme.text-muted;
+                    font-weight: current ? 700 : 400;
+                }
+            }
+            if current && !Theme.soft: Rectangle {
+                y: parent.height - 2px;
+                height: 2px;
+                background: Theme.accent;
+            }
+            fs := FocusScope {
+                key-pressed(e) => {
+                    if e.text == " " || e.text == "\n" {
+                        root.pick(i);
+                        return accept;
+                    }
+                    if e.text == Key.LeftArrow {
+                        root.pick(i - 1);
+                        return accept;
+                    }
+                    if e.text == Key.RightArrow {
+                        root.pick(i + 1);
+                        return accept;
+                    }
+                    reject
+                }
+            }
+            ta := TouchArea { clicked => { root.pick(i); } }
+            if fs.has-focus: FocusRing { }
+        }
+    }
+}
+
+// 發送按鈕：第一次按下後在原位換成「取消／確定發送」，不跳對話框。設定變更時由外面把 armed 設回 false。
+export component ConfirmSend inherits HorizontalLayout {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> enabled: true;
+    in-out property <bool> armed;
+    callback confirmed();
+    // 確定按鈕出現在同一個位置：稍等一下才接受點擊，連按兩下不會直接送出。
+    property <bool> ready;
+    changed armed => { root.ready = false; }
+    Timer {
+        interval: 500ms;
+        running: root.armed && !root.ready;
+        triggered => { root.ready = true; }
+    }
+    spacing: 8px;
+    horizontal-stretch: 0;
+    if !root.armed: Button {
+        text: root.text;
+        icon: Icons.send;
+        primary: root.primary;
+        enabled: root.enabled;
+        clicked => { root.armed = true; }
+    }
+    if root.armed: Button {
+        text: @tr("Cancel");
+        clicked => { root.armed = false; }
+    }
+    if root.armed: Button {
+        text: @tr("Confirm and send");
+        icon: Icons.check;
+        primary: true;
+        enabled: root.enabled && root.ready;
+        clicked => {
+            // 換回原本的按鈕會移除這一個，後面的程式不會執行，所以要先送出。
+            root.confirmed();
+            root.armed = false;
+        }
+    }
+}

@@ -1,7 +1,6 @@
-// 共用小元件：頁面外框、區段標題、表單列、面板、勾選清單、內容選項。
+// 共用小元件：頁面外框、區段標題、表單列、面板、清單列。報告的內容與範圍選項在 report_options.slint。
 import { Theme } from "../theme.slint";
-import { CheckBox, ComboBox, LineEdit, ScrollView, SpinBox } from "std-widgets.slint";
-import { CheckItem, Content } from "../state.slint";
+import { ScrollView } from "std-widgets.slint";
 
 export component Panel inherits Rectangle {
     background: Theme.panel-bg;
@@ -39,22 +38,12 @@ export component PageFrame inherits VerticalLayout {
 
 export component SectionHeader inherits HorizontalLayout {
     in property <string> text;
-    spacing: 10px;
-    padding-top: 6px;
+    padding-top: 12px;
     Text {
         text: root.text;
         color: Theme.text-muted;
-        font-size: Theme.font-normal;
-        font-weight: 600;
-        vertical-alignment: center;
-    }
-    VerticalLayout {
-        alignment: center;
-        horizontal-stretch: 1;
-        Rectangle {
-            height: 1px;
-            background: Theme.divider;
-        }
+        font-size: Theme.font-small + 1px;
+        font-weight: 700;
     }
 }
 
@@ -65,7 +54,6 @@ export component FormRow inherits HorizontalLayout {
     in property <string> label;
     in property <string> hint;
     in property <length> label-width: 170px;
-    padding-left: 16px;
     spacing: 12px;
     VerticalLayout {
         width: root.label-width;
@@ -101,157 +89,6 @@ export component Hint inherits Text {
     wrap: word-wrap;
 }
 
-// 可勾選的清單（例如報告的目的地）。
-export component CheckList inherits VerticalLayout {
-    in-out property <[CheckItem]> items;
-    in property <string> empty-text;
-    spacing: 2px;
-    for item[i] in root.items: CheckBox {
-        text: item.label;
-        checked: item.checked;
-        toggled => {
-            root.items[i].checked = self.checked;
-        }
-    }
-    if root.items.length == 0: Hint {
-        text: root.empty-text;
-    }
-}
-
-// 報告內容選項。
-export component ContentOptions inherits VerticalLayout {
-    in-out property <Content> content;
-    // 下拉選單等元件被使用者操作後會失去 binding；用本地屬性雙向綁定，content 從外面換掉時（例如開啟別的排程）再同步。
-    property <int> model-mode: root.content.model-mode;
-    property <int> model-top: root.content.model-top;
-    property <string> model-min-cost: root.content.model-min-cost;
-    changed content => {
-        root.model-mode = root.content.model-mode;
-        root.model-top = root.content.model-top;
-        root.model-min-cost = root.content.model-min-cost;
-    }
-    changed model-mode => { root.content.model-mode = root.model-mode; }
-    changed model-top => { root.content.model-top = root.model-top; }
-    changed model-min-cost => { root.content.model-min-cost = root.model-min-cost; }
-    spacing: 2px;
-    CheckBox {
-        text: @tr("Total cost and tokens");
-        checked: root.content.totals;
-        toggled => { root.content.totals = self.checked; }
-    }
-    HorizontalLayout {
-        padding-left: 28px;
-        CheckBox {
-            text: @tr("Compare with the previous period");
-            enabled: root.content.totals;
-            checked: root.content.compare;
-            toggled => { root.content.compare = self.checked; }
-        }
-    }
-    CheckBox {
-        text: @tr("By tool");
-        checked: root.content.by-tool;
-        toggled => { root.content.by-tool = self.checked; }
-    }
-    CheckBox {
-        text: @tr("By model");
-        checked: root.content.by-model;
-        toggled => { root.content.by-model = self.checked; }
-    }
-    if root.content.by-model: HorizontalLayout {
-        padding-left: 28px;
-        padding-bottom: 4px;
-        spacing: 8px;
-        alignment: start;
-        ComboBox {
-            width: 230px;
-            model: [@tr("Top models by cost"), @tr("All models"), @tr("Models costing at least")];
-            current-index <=> root.model-mode;
-        }
-        if root.model-mode == 0: SpinBox {
-            width: 110px;
-            minimum: 1;
-            maximum: 50;
-            value <=> root.model-top;
-        }
-        if root.model-mode == 0: Text {
-            text: @tr("models");
-            color: Theme.text-muted;
-            vertical-alignment: center;
-        }
-        if root.model-mode == 2: Text {
-            text: "US$";
-            color: Theme.text-muted;
-            vertical-alignment: center;
-        }
-        if root.model-mode == 2: LineEdit {
-            width: 100px;
-            input-type: decimal;
-            text <=> root.model-min-cost;
-        }
-        if root.model-mode != 1: Text {
-            text: @tr("Others are grouped as \"Other\".");
-            color: Theme.text-faint;
-            font-size: Theme.font-small;
-            vertical-alignment: center;
-        }
-    }
-    CheckBox {
-        text: @tr("By machine");
-        checked: root.content.by-machine;
-        toggled => { root.content.by-machine = self.checked; }
-    }
-    CheckBox {
-        text: @tr("Top projects");
-        checked: root.content.top-projects;
-        toggled => { root.content.top-projects = self.checked; }
-    }
-    CheckBox {
-        text: @tr("Token details");
-        checked: root.content.tokens;
-        toggled => { root.content.tokens = self.checked; }
-    }
-}
-
-// 報告篩選：工具與機器。全部勾選或全部不勾都代表不限。
-export component FilterOptions inherits VerticalLayout {
-    in-out property <[CheckItem]> sources;
-    in-out property <[CheckItem]> machines;
-    spacing: 4px;
-    HorizontalLayout {
-        spacing: 40px;
-        alignment: start;
-        VerticalLayout {
-            spacing: 2px;
-            alignment: start;
-            Text {
-                text: @tr("Tools");
-                color: Theme.text-muted;
-                font-size: Theme.font-small;
-            }
-            CheckList {
-                items <=> root.sources;
-            }
-        }
-        VerticalLayout {
-            spacing: 2px;
-            alignment: start;
-            Text {
-                text: @tr("Machines");
-                color: Theme.text-muted;
-                font-size: Theme.font-small;
-            }
-            CheckList {
-                items <=> root.machines;
-                empty-text: @tr("No machines yet.");
-            }
-        }
-    }
-    Hint {
-        text: @tr("All checked (or none) includes everything, including machines added later.");
-    }
-}
-
 // 表格的一列：左側主要文字＋次要文字，右側放按鈕。
 export component ListRow inherits Rectangle {
     in property <string> title;
@@ -260,7 +97,7 @@ export component ListRow inherits Rectangle {
     in property <bool> dimmed;
     callback clicked();
     min-height: Theme.row-height + 10px;
-    border-radius: 4px;
+    border-radius: Theme.small-radius;
     background: root.selected ? Theme.nav-selected : (touch.has-hover ? Theme.nav-hover : transparent);
     touch := TouchArea {
         clicked => { root.clicked(); }

@@ -40,11 +40,13 @@ export component AppWindow inherits Window {
     title: "WHAT Plus";
     icon: @image-url("../assets/icon.png");
     no-frame: true;
-    min-width: 900px;
+    min-width: 960px;
     min-height: 600px;
     preferred-width: 1180px;
     preferred-height: 780px;
     background: Theme.window-bg;
+    // 與 Align 相同的字型，Windows 11 內建；沒有這個字型時會用系統預設字型。
+    default-font-family: "Noto Sans TC";
     default-font-size: Theme.font-normal;
 
     init => {
@@ -69,7 +71,7 @@ export component AppWindow inherits Window {
         HorizontalLayout {
             vertical-stretch: 1;
             if Nav.sidebar-visible: Sidebar {
-                width: 200px;
+                width: 184px;
             }
             if Nav.sidebar-visible: Rectangle {
                 width: 1px;

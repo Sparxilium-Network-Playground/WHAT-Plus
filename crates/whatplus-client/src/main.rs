@@ -10,6 +10,7 @@ mod debug_log;
 mod embed;
 mod i18n;
 mod pages;
+mod schedule_time;
 mod settings;
 mod window;
 

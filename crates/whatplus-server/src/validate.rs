@@ -63,6 +63,7 @@ pub fn schedule(s: &Schedule, known_destinations: &[i64]) -> Result<Schedule, St
     s.destination_ids.sort_unstable();
     s.destination_ids.dedup();
     s.last_run_at = None;
+    s.last_result = None;
     Ok(s)
 }
 

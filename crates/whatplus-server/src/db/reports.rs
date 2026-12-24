@@ -86,7 +86,8 @@ impl Store {
 
     pub fn list_schedules(&self) -> Result<Vec<Schedule>> {
         self.lock().query_map(
-            "SELECT s.id, s.name, s.kind_json, s.destination_ids, s.content_json, s.enabled, r.last_run_at
+            "SELECT s.id, s.name, s.kind_json, s.destination_ids, s.content_json, s.enabled, r.last_run_at,
+                    r.result
              FROM report_schedule s LEFT JOIN schedule_run r ON r.schedule_id = s.id
              ORDER BY s.name",
             &[],
@@ -99,6 +100,7 @@ impl Store {
                     content: serde_json::from_str(&r.get::<String>(4)?)?,
                     enabled: r.get_bool(5)?,
                     last_run_at: r.get(6)?,
+                    last_result: r.get(7)?,
                 })
             },
         )
@@ -171,5 +173,37 @@ impl Store {
             params![id, due_at, now_rfc3339(), result],
         )?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use whatplus_proto::{RUN_WAITING, ScheduleKind};
+
+    #[test]
+    fn schedules_report_their_last_result() {
+        let store = Store::open_in_memory().unwrap();
+        let mut s = Schedule {
+            id: 0,
+            name: "t".into(),
+            kind: ScheduleKind::Daily { hour: 9, minute: 0 },
+            destination_ids: vec![1],
+            content: Default::default(),
+            enabled: true,
+            last_run_at: None,
+            last_result: None,
+        };
+        s.id = store.save_schedule(&s).unwrap();
+        assert_eq!(store.list_schedules().unwrap()[0].last_result, None);
+
+        let due = "2026-12-25T01:00:00Z";
+        store.set_schedule_run(s.id, due, RUN_WAITING).unwrap();
+        let listed = store.list_schedules().unwrap().remove(0);
+        assert_eq!(listed.last_result.as_deref(), Some(RUN_WAITING));
+
+        // 修改排程會清掉執行紀錄。
+        store.save_schedule(&listed).unwrap();
+        assert_eq!(store.list_schedules().unwrap()[0].last_result, None);
     }
 }

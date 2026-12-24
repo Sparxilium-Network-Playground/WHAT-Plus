@@ -1,109 +1,108 @@
-// 手動推送（測試用）：選期間、內容與頻道，先預覽再發送。
+// 立即發送：左邊調整設定，右邊的預覽跟著更新，底部發送。
+import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { Button, ComboBox } from "std-widgets.slint";
 import { PushData, StatusBar } from "../state.slint";
-import { PageFrame, SectionHeader, FormRow, Panel, Hint, CheckList, ContentOptions, FilterOptions } from "../widgets/common.slint";
-import { DiscordMessage } from "../widgets/discord_embed.slint";
+import { ComboBox } from "../widgets/controls.slint";
+import { ChoiceGrid, ConfirmSend } from "../widgets/choices.slint";
+import { ChannelList, ContentOptions, FooterBar, GroupLabel, ScopeOptions } from "../widgets/report_options.slint";
+import { PreviewPane } from "../widgets/preview_pane.slint";
 
-export component PushPage inherits PageFrame {
-    title: @tr("Send report now");
-
-    SectionHeader { text: @tr("Report"); }
-    FormRow {
-        label: @tr("Period");
-        ComboBox {
-            width: 220px;
-            model: [@tr("Today"), @tr("Yesterday"), @tr("Last 7 days"), @tr("Last 30 days"), @tr("This month"), @tr("Last month")];
+component Settings inherits ScrollView {
+    VerticalLayout {
+        alignment: start;
+        padding: Theme.page-padding;
+        spacing: 8px;
+        Text {
+            text: @tr("Send now");
+            color: Theme.text;
+            font-size: Theme.font-title;
+            font-weight: 700;
+        }
+        Rectangle { height: 4px; }
+        HorizontalLayout {
+            GroupLabel { text: @tr("Period"); horizontal-stretch: 1; }
+            Text { text: PushData.range-label; color: Theme.text-muted; font-size: Theme.font-small + 1px; }
+        }
+        ChoiceGrid {
+            options: [@tr("Today"), @tr("Yesterday"), @tr("Last 7 days"), @tr("Last 30 days"), @tr("This month"), @tr("Last month")];
             current-index <=> PushData.range-index;
-            selected => { root.refresh-preview(); }
+            selected => { PushData.edited(); }
         }
-    }
-    FormRow {
-        label: @tr("Language");
-        ComboBox {
-            width: 220px;
-            model: [@tr("Each channel's own language"), "English", "繁體中文"];
-            current-index <=> PushData.send-language-index;
-            selected => { root.refresh-preview(); }
-        }
-    }
-    FormRow {
-        label: @tr("Contents");
+        Rectangle { height: 8px; }
+        GroupLabel { text: @tr("Report contents"); }
         ContentOptions {
             content <=> PushData.content;
+            edited => { PushData.edited(); }
         }
-    }
-    FormRow {
-        label: @tr("Include");
-        FilterOptions {
+        Rectangle { height: 4px; }
+        ScopeOptions {
             sources <=> PushData.filter-sources;
             machines <=> PushData.filter-machines;
+            summary: PushData.scope-summary;
+            edited => { PushData.edited(); }
         }
-    }
-
-    SectionHeader { text: @tr("Discord channels"); }
-    HorizontalLayout {
-        padding-left: 16px;
-        CheckList {
+        Rectangle { height: 4px; }
+        HorizontalLayout {
+            spacing: 8px;
+            GroupLabel { text: @tr("Send to"); horizontal-stretch: 1; }
+            Text {
+                text: @tr("Language");
+                color: Theme.text-muted;
+                font-size: Theme.font-small + 1px;
+                vertical-alignment: center;
+            }
+            ComboBox {
+                horizontal-stretch: 0;
+                width: 170px;
+                model: [@tr("Set per channel"), "English", "繁體中文"];
+                current-index <=> PushData.send-language-index;
+                selected => { PushData.edited(); }
+            }
+        }
+        ChannelList {
             items <=> PushData.destinations;
-            empty-text: @tr("No channels yet. Add one under Discord channels.");
+            edited => { PushData.channels-edited(); }
         }
     }
-    HorizontalLayout {
-        padding-left: 16px;
-        spacing: 8px;
-        alignment: start;
-        Button {
-            text: @tr("Send");
-            primary: true;
-            enabled: !StatusBar.busy;
-            clicked => { PushData.send-report(); }
-        }
-        Button {
-            text: @tr("Reload channels");
-            clicked => { PushData.refresh(); }
-        }
-    }
+}
 
-    SectionHeader { text: @tr("Preview"); }
-    FormRow {
-        label: PushData.send-language-index == 0 ? @tr("Preview language") : "";
-        if PushData.send-language-index == 0: ComboBox {
-            width: 160px;
-            model: ["English", "繁體中文"];
-            current-index <=> PushData.language-index;
-            selected => { root.refresh-preview(); }
-        }
-        Button {
-            text: @tr("Preview");
-            enabled: !StatusBar.busy;
-            clicked => { PushData.preview-report(); }
-        }
-    }
-    if PushData.preview != "" && PushData.embed.valid: DiscordMessage {
-        embed: PushData.embed;
-    }
-    if PushData.preview != "" && !PushData.embed.valid: Panel {
-        VerticalLayout {
-            padding: 12px;
-            TextInput {
+export component PushPage inherits VerticalLayout {
+    init => { PushData.opened(); }
+    HorizontalLayout {
+        vertical-stretch: 1;
+        Settings { width: 392px; }
+        Rectangle { width: 1px; background: Theme.divider; }
+        Rectangle {
+            horizontal-stretch: 1;
+            background: Theme.field-bg;
+            PreviewPane {
+                padding: Theme.page-padding;
+                padding-right: 6px;
+                title: @tr("Preview");
                 text: PushData.preview;
-                read-only: true;
-                color: Theme.text;
-                wrap: word-wrap;
-                single-line: false;
+                embed: PushData.embed;
+                loading: PushData.preview-loading;
+                error: PushData.preview-error;
+                show-language: PushData.send-language-index == 0;
+                language-index <=> PushData.language-index;
+                language-changed => { PushData.edited(); }
             }
         }
     }
-    Hint {
-        x: 16px;
-        text: @tr("With \"Each channel's own language\", every channel receives the report in the language set for it. Data comes from what the machines have uploaded so far.");
-    }
-
-    // 已經有預覽時，變更期間或語言就重新產生，避免畫面上留著舊的預覽。
-    function refresh-preview() {
-        if PushData.preview != "" && !StatusBar.busy {
-            PushData.preview-report();
+    FooterBar {
+        Text {
+            horizontal-stretch: 1;
+            text: PushData.selected-names;
+            color: Theme.text-muted;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        ConfirmSend {
+            primary: true;
+            text: PushData.send-label;
+            enabled: !StatusBar.busy && PushData.selected-count > 0;
+            armed <=> PushData.armed;
+            confirmed => { PushData.send-report(); }
         }
     }
 }
