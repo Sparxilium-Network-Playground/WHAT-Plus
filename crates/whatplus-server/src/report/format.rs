@@ -1,6 +1,6 @@
 //! 報告內容（每種語言一份措辭），產生成 [`Card`]。資料值一律先經 [`crate::sanitize::clean`]。
 
-use what_core::{Source, UsageTotals};
+use what_core::{Source, TokenCounts, UsageTotals};
 use what_query::AnalysisFilter;
 use whatplus_proto::{Language, ModelListing, ReportContent};
 
@@ -25,6 +25,10 @@ struct Texts {
     requests: &'static str,
     tokens: &'static str,
     token_detail: &'static str,
+    input: &'static str,
+    output: &'static str,
+    cache_write: &'static str,
+    cache_read: &'static str,
     no_usage: &'static str,
     pricing_missing: &'static str,
     only: &'static str,
@@ -46,7 +50,11 @@ const EN: Texts = Texts {
     other: "Other",
     requests: "requests",
     tokens: "tokens",
-    token_detail: "input {i} · output {o} · cache write {cw} · cache read {cr}",
+    token_detail: "Token details",
+    input: "Input",
+    output: "Output",
+    cache_write: "Cache write",
+    cache_read: "Cache read",
     no_usage: "No usage recorded in this period.",
     pricing_missing: "Some models have no price data; costs may be underestimated.",
     only: "Only",
@@ -68,7 +76,11 @@ const ZH_TW: Texts = Texts {
     other: "其他",
     requests: "次請求",
     tokens: "tokens",
-    token_detail: "輸入 {i} · 輸出 {o} · 快取寫入 {cw} · 快取讀取 {cr}",
+    token_detail: "Token 明細",
+    input: "輸入",
+    output: "輸出",
+    cache_write: "快取寫入",
+    cache_read: "快取讀取",
     no_usage: "這段期間沒有用量紀錄。",
     pricing_missing: "部分模型沒有價格資料，費用可能低估。",
     only: "只包含",
@@ -159,16 +171,6 @@ pub fn render(
         if let Some(prev) = &data.previous {
             description.push(previous_line(t, data.totals.cost_usd, prev));
         }
-        if tok {
-            let k = &data.totals.tokens;
-            description.push(
-                t.token_detail
-                    .replace("{i}", &compact(k.input))
-                    .replace("{o}", &compact(k.output))
-                    .replace("{cw}", &compact(k.cache_creation))
-                    .replace("{cr}", &compact(k.cache_read)),
-            );
-        }
     }
     if data.pricing_missing {
         description.push(String::new());
@@ -176,6 +178,9 @@ pub fn render(
     }
     card.description = description.join("\n");
 
+    if tok && data.totals.tokens.total() > 0 {
+        card.field(t.token_detail, &token_lines(t, &data.totals.tokens));
+    }
     if content.by_tool && !data.by_tool.is_empty() {
         let lines: Vec<String> = data
             .by_tool
@@ -211,6 +216,23 @@ pub fn render(
         card.field(t.top_projects, &lines);
     }
     card.fit()
+}
+
+/// 各類 token 一行一項，附上占總數的比例，例如 `• Cache read: **12.52B** · 97.8%`。
+fn token_lines(t: &Texts, k: &TokenCounts) -> Vec<String> {
+    let total = k.total() as f64;
+    [
+        (t.input, k.input),
+        (t.output, k.output),
+        (t.cache_write, k.cache_creation),
+        (t.cache_read, k.cache_read),
+    ]
+    .into_iter()
+    .map(|(name, n)| {
+        let share = n as f64 / total * 100.0;
+        format!("• {name}: **{}** · {share:.1}%", compact(n))
+    })
+    .collect()
 }
 
 /// 與上一期比較，例如 `Previous period 2026-10: $120.00 · **+12.5%** (+$15.00)`。
@@ -358,6 +380,36 @@ mod tests {
             requests: 1,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn token_details_are_their_own_field() {
+        let now: jiff::Zoned = "2026-11-13T10:00:00+08:00[Asia/Taipei]".parse().unwrap();
+        let p = manual_period(ManualRange::Today, &now).unwrap();
+        let mut data = ReportData {
+            totals: usage(1.0),
+            ..Default::default()
+        };
+        data.totals.tokens = TokenCounts {
+            input: 1_500,
+            output: 500,
+            cache_creation: 0,
+            cache_read: 8_000,
+            ..Default::default()
+        };
+        let mut content = ReportContent {
+            tokens: true,
+            ..Default::default()
+        };
+        let card = render(&data, &p, "Asia/Taipei", &content, Language::ZhTw);
+        assert_eq!(card.fields[0].name, "Token 明細");
+        assert_eq!(
+            card.fields[0].value,
+            "• 輸入: **1.5K** · 15.0%\n• 輸出: **500** · 5.0%\n• 快取寫入: **0** · 0.0%\n• 快取讀取: **8.0K** · 80.0%"
+        );
+        content.tokens = false;
+        let card = render(&data, &p, "Asia/Taipei", &content, Language::ZhTw);
+        assert!(card.fields.iter().all(|f| f.name != "Token 明細"));
     }
 
     #[test]

@@ -75,6 +75,14 @@ impl Ctx {
         self.set_message(msg.into(), true);
     }
 
+    /// 清掉上一則訊息。連線狀態只顯示在標題列，不再重複成一則訊息；`log` 只寫進除錯記錄。
+    pub fn clear_message(&self, log: &str) {
+        debug_log::record("INFO", log);
+        if let Some(ui) = self.ui.upgrade() {
+            ui.global::<StatusBar>().set_message("".into());
+        }
+    }
+
     fn set_message(&self, msg: String, is_error: bool) {
         debug_log::record(if is_error { "ERROR" } else { "INFO" }, &msg);
         if let Some(ui) = self.ui.upgrade() {

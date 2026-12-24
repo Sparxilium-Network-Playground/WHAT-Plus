@@ -117,7 +117,7 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
                     nav.set_panel(1);
                     nav.set_page(Page::Connection);
                 }
-                ctx2.info(ctx2.t("Disconnected.", "已中斷連線。"));
+                ctx2.clear_message("disconnected");
             });
         });
     }
@@ -223,8 +223,16 @@ fn trust(ctx: &Ctx, pending: &Pending) {
     start(ctx, pending, opts);
 }
 
+/// 金鑰名稱常來自公鑰註解，例如 `user@github/123 # ssh-import-id gh:user`；標題列只顯示 `#` 之前的部分。
+fn short_key_name(name: &str) -> &str {
+    match name.split_once(" #") {
+        Some((short, _)) if !short.trim().is_empty() => short.trim(),
+        _ => name,
+    }
+}
+
 fn start(ctx: &Ctx, pending: &Pending, opts: ConnectOptions) {
-    ctx.info(ctx.t("Connecting…", "連線中…"));
+    ctx.clear_message("connecting");
     if let Some(ui) = ctx.ui.upgrade() {
         ui.global::<StatusBar>().set_busy(true);
     }
@@ -240,9 +248,19 @@ fn start(ctx: &Ctx, pending: &Pending, opts: ConnectOptions) {
         match result {
             Ok(info) => {
                 bar.set_connected(true);
-                bar.set_connected_as(format!("{} @ {host}", info.name).into());
+                bar.set_connected_as(
+                    format!(
+                        "{} @ {host} · v{}",
+                        short_key_name(&info.name),
+                        info.server_version
+                    )
+                    .into(),
+                );
                 ui.global::<ConnData>().set_passphrase("".into());
-                ctx2.info(format!("{} {} (server {})", ctx2.t("Connected as", "已連線，身分："), info.name, info.server_version));
+                ctx2.clear_message(&format!(
+                    "connected as {} (server {})",
+                    info.name, info.server_version
+                ));
                 // 連線後開啟分析面板的總覽；管理面板回到伺服器狀態。
                 let nav = ui.global::<Nav>();
                 nav.set_last_manage(Page::Status);
@@ -272,4 +290,19 @@ fn start(ctx: &Ctx, pending: &Pending, opts: ConnectOptions) {
             Err(e) => ctx2.error(e.to_string()),
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::short_key_name;
+
+    #[test]
+    fn key_comment_is_shortened() {
+        assert_eq!(
+            short_key_name("user@github/123 # ssh-import-id gh:user"),
+            "user@github/123"
+        );
+        assert_eq!(short_key_name("admin"), "admin");
+        assert_eq!(short_key_name(" # x"), " # x");
+    }
 }
