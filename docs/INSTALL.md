@@ -1,6 +1,6 @@
 # 安裝與更新
 
-> 最後修改：2026-12-17 ｜ 基於 commit：`320ef09`
+> 最後修改：2026-12-25 ｜ 基於 commit：`25dc72c`
 
 這份文件帶你從零開始裝好 WHAT Plus：一台**伺服器**、每台要統計的電腦各一個**來源端**，以及一台 Windows 電腦上的**管理客戶端**。伺服器與來源端都有設定精靈，照著回答問題就能完成。
 
@@ -81,9 +81,9 @@ scp $env:USERPROFILE\.ssh\whatplus_admin.pub user@192.168.1.10:~/WHAT-Plus/deplo
 | 1. Time zone | 報告使用的時區，例如 `Asia/Taipei`（直接按 Enter 使用預設值）。每日報告的「前一天」、每月報告的「上個月」都依這個時區計算 |
 | 2. Discord bot token | 步驟 1 複製的 Token。輸入時畫面不會顯示，也不會留在指令歷史紀錄裡 |
 | 3. Building the image | 不用輸入。第一次建置需要幾分鐘，完成後會顯示伺服器的**指紋**（`SHA256:...`） |
-| 4. Admin key | 精靈會列出 `deploy/server/keys/` 與執行精靈的帳號 `~/.ssh/` 裡所有 `*.pub` 與 `authorized_keys` 的公鑰。**一個檔案有多把公鑰時逐把列出**（例如 `team.pub:2` 是那個檔案的第 2 行），輸入編號選擇管理客戶端用的那一把，再取個名字（預設是公鑰的註解）。選的金鑰在 `authorized_keys` 裡時，精靈會提醒它也是 SSH 登入用的金鑰並再確認一次。從 `~/.ssh` 選的公鑰會複製一份到 `keys/`（只有公鑰，不會讀取或複製私鑰）。已註冊的金鑰與不支援的類型（例如 `ssh-rsa`）會列出但不能選 |
+| 4. Admin key | 精靈會列出 `deploy/server/keys/` 與執行精靈的帳號 `~/.ssh/` 裡所有 `*.pub` 與 `authorized_keys` 的公鑰。**一個檔案有多把公鑰時逐把列出**（例如 `team.pub:2` 是那個檔案的第 2 行），輸入編號選擇管理客戶端用的那一把，再取個名字（預設是公鑰的註解）。選到也用來 SSH 登入的金鑰時會再確認一次。只會讀取公鑰，不會碰私鑰；已註冊的與不支援的類型（例如 `ssh-rsa`）不能選 |
 | 5. Network allowlist | 允許連線的區網範圍。精靈會依伺服器的 IP 建議一個範圍（例如 `192.168.0.0/16` 代表所有 `192.168.x.x`），按 Enter 接受，或輸入更小的範圍，例如 `192.168.1.0/24` 或單一電腦 `192.168.1.20` |
-| 6. Agents outside your network | 選用。要讓不在區網的電腦經由 Cloudflare Tunnel 上傳時回答 `y`，再貼上 Tunnel token（輸入時不顯示）。精靈會開啟 WebSocket 入口、把 cloudflared 的網路加入白名單，並把 token 存到 `.env`。之後的 `docker compose` 指令會自動一起啟動 cloudflared。Cloudflare 那邊的設定見 [REMOTE-AGENT.md](REMOTE-AGENT.md)。不需要就按 Enter；已開啟時回答 `n` 會關閉 |
+| 6. Agents outside your network | 選用。要讓不在區網的電腦經由 Cloudflare Tunnel 上傳時回答 `y`，再貼上 Tunnel token（輸入時不顯示）。完整步驟見 [REMOTE-AGENT.md](REMOTE-AGENT.md)。不需要就按 Enter；已開啟時回答 `n` 會關閉 |
 | 7. Starting the service | 按 Enter 啟動。看到 `OK  The service is running.` 和伺服器指紋就完成了。開啟了 Cloudflare Tunnel 時，還會等 cloudflared 連上 Cloudflare（`OK  Cloudflare Tunnel connected.`） |
 
 **請記下最後顯示的伺服器指紋**，之後管理客戶端與每台來源端第一次連線時都要比對。忘記的話，再執行一次精靈或開啟[伺服器設定畫面](SERVER-TUI.md)都會顯示。
@@ -143,11 +143,9 @@ cargo build --release -p whatplus-client
 
 之後要修改設定可以再執行一次精靈（選 **2) Setup**），或使用[來源端設定畫面](AGENT-TUI.md)。
 
-不在區網的電腦（例如帶出門的筆電）可以經由 Cloudflare Tunnel 上傳，見 [REMOTE-AGENT.md](REMOTE-AGENT.md)。
-
 ## 6. 設定排程
 
-在管理客戶端的**排程**頁新增每日、每週或每月報告，選擇時間、內容與頻道。想先看看效果，可以在**立即發送**頁選擇期間與頻道，按「預覽」或「發送」。
+在管理客戶端的**排程**頁新增每日、每週或每月報告，選擇時間、內容與頻道。想先看看效果，可以在**立即發送**頁選擇期間，右邊會直接顯示預覽；選好頻道後按「發送到 N 個頻道」就會發出。
 
 ## 用 Docker Desktop 架伺服器
 
@@ -187,7 +185,7 @@ git pull && ./setup.sh upgrade
 
 資料庫會在服務啟動時自動升級，既有資料都會保留。
 
-從還在來源端計算費用的版本升級時：舊紀錄先沿用來源端算的費用。每台來源端更新後，第一次上傳會把這台電腦所有的紀錄重送一次，補上伺服器計價需要的資料，之後費用就全部由伺服器計算。管理客戶端的**價格表**頁可以看到還有多少筆舊紀錄。
+從 0.1.x（費用由來源端計算）升級時，每台來源端更新後的第一次上傳會重送所有紀錄，改由伺服器計算費用。還有多少筆舊紀錄可以在管理客戶端的**價格表**頁查看。
 
 `config/config.conf` 與資料庫都有版本號；如果它們是由更新的版本寫入的（例如更新後又退回舊版），服務會拒絕啟動並說明原因。
 
@@ -211,7 +209,7 @@ git pull && ./setup.sh upgrade
 伺服器重新安裝後（`data/` 被清除）會產生新的指紋。確認是自己重裝的，才在客戶端的連線頁按「忘記」、在來源端精靈重新輸入伺服器位址，然後重新比對。否則**不要連線**，可能有人在攔截。
 
 **來源端容器每隔十幾秒就重啟、沒有任何記錄**
-多半是記憶體不足被系統強制結束（OOM）。讀取 Claude Code 紀錄時會一次讀入整個對話檔，很大的對話檔（幾百 MB）會讓記憶體超過上限。執行 `docker events --since 5m --until 0s --filter container=agent-agent-1 --filter event=oom`，有列出 `oom` 就是這個原因（容器剛重啟時 `docker inspect` 的 `OOMKilled` 會變回 `false`，不能用來判斷）。0.2.14 起上限是 2048 MB；還是不夠時，把 `docker-compose.yml` 的 `mem_limit` 再調高，然後 `docker compose up -d`。
+多半是記憶體不足被系統強制結束（OOM）。讀取 Claude Code 紀錄時會一次讀入整個對話檔，檔案很大（幾百 MB）時可能超過上限。執行 `docker events --since 5m --until 0s --filter container=agent-agent-1 --filter event=oom`，有列出 `oom` 就是這個原因（容器剛重啟時 `docker inspect` 的 `OOMKilled` 會變回 `false`，不能用來判斷）。預設上限是 2048 MB（0.2.14 之前是 512 MB，先更新來源端）；還是不夠時，把 `docker-compose.yml` 的 `mem_limit` 再調高，然後 `docker compose up -d`。
 
 **某個工具的用量是 0**
 來源端精靈第 6 步會列出每個工具找到的紀錄數與資料夾。顯示 `-` 或 0 時，確認第 1 步的資料夾路徑正確；也可以在[來源端設定畫面](AGENT-TUI.md)選 **Show local usage sources** 檢查。

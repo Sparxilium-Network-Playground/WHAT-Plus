@@ -11,4 +11,4 @@
 | `decisions/client-ui.md` | 客戶端外觀、發送／排程頁選用 A 版的理由、原位確認、上次結果 | ui, slint, theme, skin, push, schedule, preview |
 | `verification/pricing-and-initial.md` | 初版與伺服器計價的實測結果、仍未驗證的項目 | test, docker, pricing, verification |
 | `verification/remote-agents-and-status.md` | WebSocket 入口、唯讀狀態、token 檢查、記憶體的驗證結果 | test, websocket, status, memory, verification |
-| `verification/client-ui.md` | 0.2.16 新介面的截圖與操作驗證、未確認項目 | test, ui, screenshot, schedule, verification |
+| `verification/client-ui.md` | 0.2.16～0.2.17 新介面的截圖與操作驗證、未確認項目 | test, ui, screenshot, schedule, verification |

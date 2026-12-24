@@ -1,6 +1,6 @@
 # 開發說明
 
-> 最後修改：2026-12-25 ｜ 基於 commit：`f0231dc`
+> 最後修改：2026-12-25 ｜ 基於 commit：`25dc72c`
 
 使用者文件：[INSTALL.md](INSTALL.md)（安裝、更新、常見問題）、[CLIENT-GUIDE.md](CLIENT-GUIDE.md)、[SERVER-TUI.md](SERVER-TUI.md)、[AGENT-TUI.md](AGENT-TUI.md)、[REMOTE-AGENT.md](REMOTE-AGENT.md)。
 
@@ -11,11 +11,12 @@
 ```bash
 cargo test --workspace
 cargo clippy --workspace --all-targets
-cargo fmt --all
+rustfmt --edition 2024 <改過的檔案>
 cargo build --release -p whatplus-client
 ```
 
 - 價格快照：`.cargo/config.toml` 把 `CCUSAGE_PRICING_JSON_PATH` 指向 `vendor/pricing/litellm-pricing.json`（LiteLLM 原始檔，2026-11-28 下載），建置時不連網。ccusage 打包時只保留 Claude／OpenAI 系列；Gemini 等其他模型的內建價格來自 ccusage 自帶的 models.dev 快照，較新的模型（例如 `gemini-4-hydrogen`）要「立即更新」下載價格表後才有價格。更新這個檔案：把伺服器下載的 `pricing/litellm-pricing.json` 複製過來即可。
+- 不要跑 `cargo fmt --all`：既有檔案沒有全部格式化過，會產生大量不相關的變更。
 - Docker image：`docker build --target server .`、`docker build --target agent .`（同一個 `Dockerfile`）。
 - russh 使用 `ring` 後端（`default-features = false`）。預設的 aws-lc-sys 在 Windows 需要 NASM，無法建置。
 - SQLite 使用 `sqlite` crate，不用 rusqlite。ccusage 的 Antigravity adapter 已經連結 `sqlite3`，同一個 workspace 只能有一個連結 `sqlite3` 的套件。`whatplus-server/src/db/sql.rs` 是它的薄包裝。
@@ -35,11 +36,11 @@ whatplus-client ──Status/Schedules/...─────┘  ▲
 
 | Crate | 職責 |
 |---|---|
-| `what-core`、`what-sources`、`what-pricing` | 資料模型（含 `PricingInput`）、ccusage 轉接（只產生未計價的紀錄）、價格表與計價（`PricingTable::price`）、列出與搜尋模型單價（`catalog.rs`，`PricingTable::search`） |
+| `what-core`、`what-sources`、`what-pricing` | 資料模型（含 `PricingInput`）、ccusage 轉接（只產生未計價的紀錄）、價格表與計價（`PricingTable::price`）、搜尋模型單價（`catalog.rs`） |
 | `what-query` | 用量分析（總覽、期間報表、專案、Session、計費區塊）；結果型別可序列化，伺服器計算、客戶端顯示 |
 | `whatplus-proto` | `Request` / `Response`、資料型別、封包（4 bytes 長度＋JSON，上限 16 MB） |
 | `whatplus-ssh` | 金鑰掃描／解析／產生（只支援 Ed25519）、指紋、IP 白名單、用戶端連線（TOFU）、`ws`：SSH over WebSocket（用戶端可帶 Cloudflare Access service token；`WsIo` 把 WebSocket 包成位元組串流給 russh，送出時每個 message 最多 64 KiB） |
-| `whatplus-term` | 伺服器與來源端 TUI 共用的純文字繪製（GitStatus 風格） |
+| `whatplus-term` | 伺服器與來源端 TUI 共用的純文字繪製 |
 | `whatplus-server` | daemon（`run`）與 Admin TUI（`admin`） |
 | `whatplus-agent` | 上傳（`run`）與設定 TUI（`admin`） |
 | `whatplus-client` | Slint 管理客戶端 |
@@ -50,11 +51,11 @@ whatplus-client ──Status/Schedules/...─────┘  ▲
 |---|---|
 | `config` | `config.conf`（key=value，有 `config.version`）；secret 只存路徑 |
 | `db/` | 所有 SQL。設定變更一律經 `Store::mutate`（transaction + `revision + 1`）。`schema.sql`、`PRAGMA user_version` |
-| `auth` | 公鑰＋白名單快照，依 revision 重新載入（對應 GitStatus 的 RuleSetHolder） |
+| `auth` | 公鑰＋白名單快照，依 revision 重新載入 |
 | `ssh/` | `mod.rs`：自己 accept TCP，**握手前**檢查白名單與「至少一把 admin」（`Gate`）；`handler.rs`：russh Handler（`Entry::WebSocket` 只接受 agent 金鑰）；`session.rs`：一問一答迴圈；`ws.rs`：可選的 WebSocket 入口（`websocket.port`），通過同一個 `Gate` 後升級 WebSocket，再跑同一套 SSH。TCP 對方在 `websocket.trustedProxies` 內時，個別金鑰的 IP 限制與紀錄改用 `CF-Connecting-IP`／`X-Forwarded-For` 的位址 |
 | `api/` | 請求處理，依角色限制（agent 只能 `Upload` / `UploadState`） |
 | `report/` | `period`（期間與排程時間）、`aggregate`（彙總）、`format`（en / zh-TW 措辭，產生 `Card`）、`card`（報告卡片：標題、說明、欄位、顏色；`fit()` 套用 Discord embed 長度上限，`to_text()` 給客戶端預覽）。報告以一則 embed 發送，Bot 需要 Embed Links 權限 |
-| `pricing/` | 伺服器計價。`mod.rs`：目前的價格表（`RwLock<Arc<PricingTable>>`），上傳時 `price_records`；`update` 下載 LiteLLM 價格表（`what_pricing::fetch_update`，存到 `pricing.dir`，預設資料庫旁的 `pricing/`）後換表並 `reprice_all`；啟動時價格表識別字串（`built-in:<版本>:<快照雜湊>`／`downloaded:<時間>`）與 `runtime_status` 不同就重新計價；快照雜湊來自 `what_pricing::embedded_snapshot_id`，同一版本號換了內建價格表也會重新計價。`auto.rs`：每分鐘檢查每日自動更新（設定存在 `server_setting`，預設關閉；設定儲存前的觸發時間不算） |
+| `pricing/` | 伺服器計價。`mod.rs`：目前的價格表（`RwLock<Arc<PricingTable>>`），上傳時 `price_records`；`update` 下載 LiteLLM 價格表（`what_pricing::fetch_update`，存到 `pricing.dir`，預設資料庫旁的 `pricing/`）後換表並 `reprice_all`；啟動時價格表識別字串（`built-in:<版本>:<快照雜湊>`／`downloaded:<時間>`）與 `runtime_status` 不同就重新計價。`auto.rs`：每分鐘檢查每日自動更新（預設關閉；設定儲存前的觸發時間不算） |
 | `delivery`、`scheduler` | 產生並發送報告；排程每 30 秒檢查。手動推送可用 `SendReport.language` 覆蓋各頻道的語言（`None`＝各頻道自己的語言，欄位可省略以相容舊客戶端） |
 | `discord/` | REST（列出 Server／頻道、發 embed 訊息，`allowed_mentions` 為空）；`gateway` 只在第一次啟動時 Identify 一次 |
 | `sanitize` | 資料值進 Discord 前：移除控制字元與 bidi 控制字元、跳脫 Markdown、中和 `@`、截斷 |
@@ -70,7 +71,7 @@ whatplus-client ──Status/Schedules/...─────┘  ▲
 - `tui/`：Server address、Private key（掃描或產生）、Verify server（TOFU）、Upload interval、Upload now、Re-send all、Show local usage sources。
 - `config`：`agent.json` 以 0600 寫入（含 Access token）。`Host` 是網址或設定了 `access_client_id` 時經由 WebSocket 連線（`AgentConfig::tunnel`）。
 - `setup_cli`：`whatplus-agent setup status|server|access|key|probe|trust|interval|sources`，給設定精靈呼叫。`access <client-id>` 從 stdin 讀 client secret。`trust` 的結束代碼：0 成功、3 金鑰被拒、4 是 admin 金鑰、5 指紋改變。
-- 記憶體：image 設定 `WHAT_SOURCES_SINGLE_THREAD=1`，ccusage 一次只讀一個日誌檔（預設每個 CPU 核心同時讀入一整個檔案，峰值可超過 1 GB）。ccusage 用 `fs::read` 一次讀入整個檔案，所以峰值約等於「最大的單一日誌檔＋100 MB」；compose 的 `mem_limit` 是 2048m。`memory.rs` 在每次上傳後呼叫 `malloc_trim(0)`（只在 Linux glibc），把 glibc 留著的閒置堆積還給系統。判斷實際用量看容器內 `/proc/1/status` 的 `VmRSS`；`docker stats` 含檔案快取。
+- 記憶體：image 設定 `WHAT_SOURCES_SINGLE_THREAD=1`，ccusage 一次只讀一個日誌檔（預設每個 CPU 核心各讀一個）。ccusage 用 `fs::read` 一次讀入整個檔案，所以峰值約等於「最大的單一日誌檔＋100 MB」；compose 的 `mem_limit` 是 2048m。`memory.rs` 在每次上傳後呼叫 `malloc_trim(0)`（只在 Linux glibc），把 glibc 留著的閒置堆積還給系統。判斷實際用量看容器內 `/proc/1/status` 的 `VmRSS`；`docker stats` 含檔案快取。
 
 ### 客戶端（`whatplus-client`）
 
@@ -89,6 +90,9 @@ src/
   ctx.rs               各頁共用狀態；`Ctx::call` 送請求並把結果帶回 UI 執行緒
   settings.rs          client.json（%APPDATA%\WHATPlus\config；WHATPLUS_CLIENT_CONFIG 可覆寫，測試用）
   convert.rs           協定型別 ↔ Slint 結構
+  schedule_time.rs     下次送出時間與期間日期（只用來顯示）
+  embed.rs             報告預覽 → Discord 樣式
+  debug_log.rs         客戶端自己的操作記錄（記憶體）
   i18n.rs              Rust 端文字的中英文
   window.rs            標題列的視窗操作（winit：drag_window、drag_resize_window、最大化／最小化）
   analysis/            分析面板：送 Analyze 請求、把結果畫到各頁、表格排序與匯出 CSV
@@ -96,31 +100,44 @@ src/
 ```
 
 - `.slint` 字串用 `@tr("English")`，翻譯放 `.po`（不使用 msgctxt）。新增或修改 `@tr` 後要同步更新 `.po`。
-- 控制項用 `widgets/controls.slint` 與 `choices.slint`，不要直接用 std-widgets 的 Button、ComboBox 等（形狀與配色配合不了兩種風格）。仍使用 std-widgets 的只有 ScrollView、ListView、StandardTableView、TextEdit、DatePickerPopup。
+- 控制項用 `widgets/controls.slint` 與 `choices.slint`，不要直接用 std-widgets 的 Button、ComboBox 等（形狀與配色配合不了兩種風格）。例外：ScrollView、ListView、StandardTableView、TextEdit、DatePickerPopup，以及 `range_bar` 的日期按鈕。
 - 發送報告用 `ConfirmSend` 在原位確認：第一次按下後 0.5 秒內不接受「確定發送」，避免連按兩下直接送出；設定一有變更就把 `armed` 設回 false。
 - 預覽由 `pages/live_preview.rs` 自動更新：最後一次變更後 350 ms 才送請求，只採用最新一次的回應，並用 `Ctx::call_quiet`（不顯示「處理中」、不停用按鈕）。
 - 下次送出與期間日期由 `schedule_time.rs` 依伺服器時區在客戶端計算，只用來顯示。規則要與伺服器的 `report/period.rs` 一致。
 - 排程表單載入時記下 `Cache::schedule_baseline`，與目前表單比較就知道有沒有未儲存的變更。
 - 確認對話框（刪除、放棄變更）用程式內的 `widgets/confirm_dialog.slint`，顏色跟著深淺色主題；系統訊息框在深色主題下是白色的。對話框不阻塞事件迴圈，`pages/confirm.rs` 保存按下確認後要執行的 closure。只有 UI 建立前的啟動錯誤仍用系統訊息框。
+- 連線狀態（身分、位址、伺服器版本）只顯示在標題列，不要另外送一則訊息；頁面上方的訊息列留給操作結果與需要處理的事。
 - 視窗沒有系統外框，`window.rs` 在第一個視窗事件時請 DWM 畫圓角（`set_corner_preference`，Windows 11）；`app.slint` 的外框線也用 8px 圓角配合。
 - 有表格（`StandardTableView`）的頁面會算出有限的最大寬度，Slint 會把視窗縮到最小寬度；`app.slint` 在這些頁面設 `max-width` 解除限制。新增有表格的頁面時也要加。
 - **不要把多個頁面寫進同一個檔案**：新增頁面時，各加一個 `ui/pages/*.slint` 與 `src/pages/*.rs`。
 
 ## 協定
 
-- 連線後第一個請求必須是 `Hello { protocol }`。伺服器接受 `MIN_PROTOCOL_VERSION..=PROTOCOL_VERSION`（目前 1–2）；新版來源端與客戶端送 2，舊版伺服器會拒絕。
-- 版本 2：`UsageRecord.pricing`（`PricingInput`，可省略）、`UploadState.latest_priced`、`GetPricing`／`SavePricingSettings`／`UpdatePricing`。版本 1 的來源端不送 `pricing`，伺服器保留它算好的費用。
-- `SearchPrices { query }` → `PriceList { models, total }`（2026-11-29 加入，沒有升版）：伺服器用 `what_pricing::PricingTable::search` 搜尋，最多 `PRICE_SEARCH_LIMIT`（100）筆，關鍵字最長 `PRICE_QUERY_MAX_CHARS`（100）字元。ccusage 的 `PricingMap` 沒有列舉模型的方法，模型名稱從它的 Debug 輸出取得（`what-pricing/src/catalog.rs`，有測試保護）。
-- `GetDiagnostics` → `Diagnostics { text }`（2026-11-29 加入，沒有升版）：伺服器組出純文字除錯資料（`api/admin_diagnostics.rs`）：狀態、價格表、機器、各機器／來源／模型的紀錄統計（`db/diagnostics.rs`），以及最近的 log。daemon 的 log 除了 stdout，另一份不含色碼的留在記憶體（`logbuf.rs`，最多 2000 行）。不放任何祕密：不讀 `daemon.restart_request`、Discord token 或公鑰內容。客戶端的「匯出除錯記錄」（`pages/debug_export.rs`）把這份資料和客戶端自己的記錄（`debug_log.rs`，每個請求只記種類與結果，不記內容）存成一個文字檔。
-- `PreviewSchedule { schedule, language }`、`RunSchedule { schedule }`（2026-12-03 加入，沒有升版）：用表單上的排程（可以還沒儲存）產生或發送最近一期的報告（`latest_due` → `scheduled_period`），不更新排程的執行紀錄。預覽不需要頻道。
-- `Response::Preview` 新增 `embed: Option<EmbedPreview>`（標題、描述、色條顏色、各欄位、頁尾，與送到 Discord 的 embed 相同；serde 預設 `None`）。客戶端用 `StyledText` 解析 Discord Markdown 畫出 Discord 樣式的預覽（`widgets/discord_embed.slint`、`src/embed.rs`）；舊版伺服器沒有這個欄位時改顯示純文字。預設字型的中文沒有粗體字面，粗體只對英數字有效。
-- `Schedule.last_result`（0.2.16 加入，沒有升版，serde 預設 `None`）：最近一次執行的結果。`last_run_at` 在「等待第一次發送」（`RUN_WAITING`）與「錯過」（`RUN_MISSED`）時也會更新，所以要看 `last_result` 才知道有沒有送出。
-- `ReportContent` 新增 `models`（各模型列出方式）、`compare`（與上一期比較，預設開）、`filter`（`what_query::AnalysisFilter`，只統計部分機器與工具）；都有 serde 預設值，舊的排程設定與舊版客戶端仍可讀取。舊版伺服器會忽略這些欄位。
-- `Analyze { query, filter }` → `Analysis { result, timezone, machines }`（2026-12-03 加入，沒有升版）：分析面板的資料。`query` 是 `what_query::AnalysisQuery`（總覽、期間報表、專案、Session、計費區塊），`filter` 是來源與機器（空的代表全部）。伺服器只讀需要的期間（`what_query::needed_since`），依機器篩選後用 `what_query::run` 計算，時區用伺服器設定、一週從週一開始。Session 最多回傳最近的 5000 個，計費區塊只看最近 180 天。客戶端不保存紀錄，每次換頁或改篩選都重新查詢，較舊的回應直接丟棄。總覽查詢 `Overview { range_days, range }`：`range`（`RangePreset`，含 2026-12-04 加入的 `Between { since, until }` 自訂區間）有值時以它為準，最長 366 天；最近 N 天只送 `range_days`，舊版伺服器也看得懂。舊版伺服器會忽略 `range`，客戶端比對回傳的每日序列頭尾，對不上就提示更新伺服器。範圍只有一天時，`Overview` 另外帶 `hourly_series`（`what_core::report::hourly_series`，當地時間 0–23 時各一筆；2026-12-06 加入，其他範圍不送這個欄位），客戶端改畫每小時圖；收到單日範圍卻沒有這個欄位，代表是舊版伺服器。用量報表的每小時粒度用 `Hours { range }` → `Hours { report: HourlyReport }`（2026-12-06 加入；`rows` 為有用量的小時、由新到舊，`series` 為範圍內每天 24 小時、由舊到新），範圍 1～31 天（`what_query::MAX_HOURLY_DAYS`）；舊版伺服器不認得這個查詢，會回錯誤。
-- 伺服器收到看不懂的請求（完整讀完但 JSON 解析失敗，例如較新的客戶端送來新的請求）時回 `Error`，不中斷連線。2026-11-29 之前的伺服器會直接斷線，所以仍要先升級伺服器。
-- `PricingInput` 欄位對應 ccusage 計價函式的輸入：Claude 的原始模型名稱、快取寫入 5 分鐘／1 小時拆分（ccusage 欄位不公開，從 Debug 輸出讀取，有測試保護）、`speed`、日誌的 `costUSD`；Codex 的含快取輸入總數、service tier 與來源端電腦的預設 tier；Antigravity 的 token（output 含思考 token）。Antigravity 計價先在所有候選名稱（裸名稱、`google/`、`gemini/`、`vertex_ai/`、`openrouter/google/` 前綴）找完全相符的價格，都沒有才模糊比對；ccusage 原本直接模糊比對裸名稱，新的 Gemini 模型會對到其他平台的同名條目（例如 `databricks/…`）。
-- 角色檢查在 `api::allowed`；admin 公鑰只能在伺服器 TUI 管理（`admin_keys::require_agent`）。
-- 新增請求：`whatplus-proto::Request` 加一個變體 → `api::request_name` / `allowed` / `handle` → 補測試（`ssh/tests.rs` 是端到端範例）。不相容的變更要把 `PROTOCOL_VERSION` 加一。
+- 連線後第一個請求必須是 `Hello { protocol }`。伺服器接受 `MIN_PROTOCOL_VERSION..=PROTOCOL_VERSION`（目前 1–2）；來源端與客戶端送 2，更舊的伺服器會拒絕，所以要先升級伺服器。版本 1 的來源端不送 `pricing`，伺服器保留它算好的費用。
+- 新增欄位用 serde 預設值保持新舊相容，不升版；只有舊版會出錯的變更才把 `PROTOCOL_VERSION` 加一。伺服器收到看不懂的請求時回 `Error`，不中斷連線。
+- 角色檢查在 `api::allowed`；admin 公鑰只能在伺服器 TUI 或設定精靈管理（`admin_keys::require_agent`）。
+- 新增請求：`whatplus-proto::Request` 加一個變體 → `api::request_name` / `allowed` / `handle` → 補測試（`ssh/tests.rs` 是端到端範例）。
+
+| 請求／欄位 | 注意事項 |
+|---|---|
+| `SearchPrices` | 最多回傳 `PRICE_SEARCH_LIMIT` 筆。ccusage 的 `PricingMap` 沒有列舉模型的方法，模型名稱從它的 Debug 輸出取得（`what-pricing/src/catalog.rs`，有測試保護） |
+| `GetDiagnostics` | 純文字除錯資料（`api/admin_diagnostics.rs`、`db/diagnostics.rs`）與記憶體裡最近的 log（`logbuf.rs`）。**不放任何祕密**：不讀重啟 token、Discord token 或公鑰內容。客戶端的 `pages/debug_export.rs` 把它和自己的記錄（`debug_log.rs`，只記請求種類與結果）存成一個檔案 |
+| `PreviewSchedule`、`RunSchedule` | 用表單上的排程（可以還沒儲存）產生或發送最近一期的報告，不更新排程的執行紀錄。預覽不需要頻道 |
+| `Response::Preview.embed` | 與送到 Discord 的 embed 相同。客戶端用 `StyledText` 畫出 Discord 樣式（`widgets/discord_embed.slint`、`src/embed.rs`）；舊版伺服器沒有這個欄位時改顯示純文字 |
+| `Schedule.last_result` | 最近一次執行的結果。`last_run_at` 在「等待第一次發送」（`RUN_WAITING`）與「錯過」（`RUN_MISSED`）時也會更新，所以要看 `last_result` 才知道有沒有送出 |
+| `Analyze { query, filter }` | 分析面板的資料，見下方 |
+
+`Analyze`：
+
+- 伺服器只讀需要的期間（`what_query::needed_since`），篩選後用 `what_query::run` 計算；時區用伺服器設定，一週從週一開始。`filter` 是空的代表全部。
+- 客戶端不保存紀錄，換頁或改篩選都重新查詢，較舊的回應直接丟棄。
+- 上限：Session 5000 個、計費區塊 180 天、總覽 366 天、每小時報表 31 天（`MAX_HOURLY_DAYS`）。
+- `Overview { range_days, range }`：`range` 有值時以它為準。最近 N 天只送 `range_days`，舊版伺服器也看得懂；舊版會忽略 `range`，客戶端比對回傳的每日序列頭尾，對不上就提示更新伺服器。
+- 範圍只有一天時，`Overview` 另外帶 `hourly_series`；沒有這個欄位代表是舊版伺服器。每小時報表用 `Hours { range }`，舊版伺服器會回錯誤。
+
+計價：
+
+- `PricingInput` 欄位對應 ccusage 計價函式的輸入：Claude 的原始模型名稱、快取寫入 5 分鐘／1 小時拆分（ccusage 欄位不公開，從 Debug 輸出讀取，有測試保護）、`speed`、日誌的 `costUSD`；Codex 的含快取輸入總數、service tier 與來源端電腦的預設 tier；Antigravity 的 token（output 含思考 token）。Antigravity 計價先在所有候選名稱（裸名稱、`google/`、`gemini/`、`vertex_ai/`、`openrouter/google/` 前綴）找完全相符的價格，都沒有才模糊比對，避免新的 Gemini 模型對到其他平台的同名條目（例如 `databricks/…`）。
 
 ## 資料模型（SQLite）
 
@@ -136,10 +153,7 @@ src/
 | `report_schedule`、`schedule_run` | 排程與最近一次觸發。修改排程時 `created_at` 重設為現在，避免補送 |
 | `runtime_status` | 心跳、host key 指紋、Discord 狀態、重啟 token、最近報告、最近一次被白名單拒絕的位址（同一位址每分鐘最多寫一次）、價格表（`pricing.*`：使用中的版本、識別字串、最近一次更新、自動更新處理到的觸發時間） |
 
-Schema 版本 2 新增 `usage_record.pricing_json` 與 `server_setting`（版本 1 的資料庫以 `ALTER TABLE` 升級）。
-Schema 版本 3 新增 `key_activity.last_seen_entry` 與 `last_client`（`add_column`：資料表存在且沒有該欄位時才 `ALTER TABLE`）。協定沒有升版：`KeyInfo.last_seen_entry`／`last_client` 與 `ServerStatus.websocket` 都有 serde 預設值，舊版客戶端忽略、新版客戶端讀舊伺服器時為 `None`。
-
-變更 schema 時要把 `db::SCHEMA_VERSION` 加一並寫升級步驟；變更 `config.conf` 時要把 `config::CONFIG_VERSION` 與 setup 腳本的 `CONFIG_VERSION` 加一。
+變更 schema 時要把 `db::SCHEMA_VERSION`（目前 3）加一並寫升級步驟，加欄位用 `add_column`（資料表存在且沒有該欄位時才 `ALTER TABLE`）；變更 `config.conf` 時要把 `config::CONFIG_VERSION` 與 setup 腳本的 `CONFIG_VERSION` 加一。
 
 ## 安全對照
 
@@ -158,7 +172,7 @@ Schema 版本 3 新增 `key_activity.last_seen_entry` 與 `last_client`（`add_c
 
 ## 設定精靈（deploy/*/setup.sh、setup.ps1）
 
-- 參考 GitStatus 的 `setup.sh`：編號步驟、每步說明值從哪裡取得、重跑時 Upgrade／Setup 選單、`upgrade` 參數不問問題。
+- 編號步驟、每步說明值從哪裡取得、重跑時 Upgrade／Setup 選單、`upgrade` 參數不問問題。
 - 資料庫操作一律透過 `docker compose --progress quiet run --rm -T <service> setup ...` 呼叫程式內的 `setup_cli`，不在腳本裡寫 SQL。
 - `setup.sh` 與 `setup.ps1` 步驟與文字要保持一致；修改時兩個都要改，並更新 [INSTALL.md](INSTALL.md) 的步驟表。
 - `setup.sh` 在 git 中必須是可執行（`git update-index --chmod=+x`）。
