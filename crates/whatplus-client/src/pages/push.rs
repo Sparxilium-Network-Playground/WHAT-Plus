@@ -1,12 +1,12 @@
 //! 立即發送頁：設定變更後自動更新預覽，確認後發送。
 
 use slint::ComponentHandle;
-use whatplus_proto::{Language, Request};
+use whatplus_proto::{Language, ManualRange, Request};
 
 use super::live_preview::LivePreview;
 use crate::convert::{
-    checked_ids, checked_names, content_from_ui, destination_checks, language_from_index,
-    range_from_index,
+    checked_ids, checked_names, content_from_ui, date_from_ui, date_to_ui, destination_checks,
+    language_from_index, range_from_index,
 };
 use crate::ctx::Ctx;
 use crate::{AppWindow, PushData, schedule_time};
@@ -18,6 +18,11 @@ thread_local! {
 pub fn init(ctx: &Ctx, ui: &AppWindow) {
     let data = ui.global::<PushData>();
     data.set_language_index(if ctx.zh() { 1 } else { 0 });
+    // 自訂日期的預設值：最近 7 天。
+    let today = jiff::Zoned::now().date();
+    let since = today.checked_sub(jiff::Span::new().days(6));
+    data.set_custom_since(date_to_ui(since.unwrap_or(today)));
+    data.set_custom_until(date_to_ui(today));
     {
         let ctx = ctx.clone();
         data.on_opened(move || {
@@ -43,12 +48,15 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
             let Some(ui) = ctx.ui.upgrade() else { return };
             let d = ui.global::<PushData>();
             let req = Request::SendReport {
-                range: range_from_index(d.get_range_index()),
+                range: selected_range(&ctx, &d),
                 content: report_content(&d),
                 destination_ids: checked_ids(&d.get_destinations()),
                 language: send_language(d.get_send_language_index()),
             };
-            ctx.call(req, |ctx, _, resp| super::show_sent(ctx, resp));
+            ctx.call_result(req, |ctx, _, result| match result {
+                Ok(resp) => super::show_sent(ctx, resp),
+                Err(e) => ctx.error(explain(ctx, e)),
+            });
         });
     }
 }
@@ -58,7 +66,7 @@ fn edited(ctx: &Ctx) {
     update_labels(ctx, &ui);
     ui.global::<PushData>().set_preview_loading(true);
     PREVIEW.with(|p| {
-        p.schedule(ctx, preview_request, |ui, result| {
+        p.schedule(ctx, preview_request, |ctx, ui, result| {
             let d = ui.global::<PushData>();
             d.set_preview_loading(false);
             match result {
@@ -67,16 +75,37 @@ fn edited(ctx: &Ctx) {
                     d.set_preview(text.into());
                     d.set_preview_error("".into());
                 }
-                Err(e) => d.set_preview_error(e.into()),
+                Err(e) => d.set_preview_error(explain(ctx, e).into()),
             }
         })
     });
 }
 
-fn preview_request(ui: &AppWindow) -> Request {
+fn selected_range(ctx: &Ctx, d: &PushData) -> ManualRange {
+    let now = schedule_time::server_now(&ctx.cache().timezone).unwrap_or_else(jiff::Zoned::now);
+    let custom = (
+        date_from_ui(&d.get_custom_since()),
+        date_from_ui(&d.get_custom_until()),
+    );
+    range_from_index(d.get_range_index(), custom, now.date())
+}
+
+/// 舊版伺服器看不懂「今年」與自訂日期，改成告訴使用者怎麼處理。
+fn explain(ctx: &Ctx, error: String) -> String {
+    if error.contains("unsupported request") {
+        ctx.t(
+            "The server is too old for this period. Update the server to 0.2.20 or later, or choose another period.",
+            "伺服器版本太舊，不支援這個期間。請把伺服器更新到 0.2.20 以上，或改選其他期間。",
+        )
+    } else {
+        error
+    }
+}
+
+fn preview_request(ctx: &Ctx, ui: &AppWindow) -> Request {
     let d = ui.global::<PushData>();
     Request::PreviewReport {
-        range: range_from_index(d.get_range_index()),
+        range: selected_range(ctx, &d),
         content: report_content(&d),
         language: send_language(d.get_send_language_index())
             .unwrap_or_else(|| language_from_index(d.get_language_index())),
@@ -88,8 +117,7 @@ pub fn update_labels(ctx: &Ctx, ui: &AppWindow) {
     let d = ui.global::<PushData>();
     d.set_armed(false);
     let now = schedule_time::server_now(&ctx.cache().timezone);
-    let range =
-        now.and_then(|n| schedule_time::range_label(range_from_index(d.get_range_index()), &n));
+    let range = now.and_then(|n| schedule_time::range_label(selected_range(ctx, &d), &n));
     d.set_range_label(range.unwrap_or_default().into());
     d.set_scope_summary(
         super::report_filter::summary(ctx, &d.get_filter_sources(), &d.get_filter_machines())

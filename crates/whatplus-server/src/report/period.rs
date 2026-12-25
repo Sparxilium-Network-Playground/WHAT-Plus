@@ -20,6 +20,7 @@ pub enum ReportKind {
 pub enum Step {
     Days(i64),
     Month,
+    Year,
 }
 
 /// `[start, end)`。
@@ -63,9 +64,13 @@ impl Period {
         let start = match self.step {
             Step::Days(n) => self.start.checked_sub(n.days())?,
             Step::Month => self.start.checked_sub(1.month())?,
+            Step::Year => self.start.checked_sub(1.year())?,
         };
         let end = if self.is_partial(now) {
-            let elapsed = self.start.duration_until(now).max(jiff::SignedDuration::ZERO);
+            let elapsed = self
+                .start
+                .duration_until(now)
+                .max(jiff::SignedDuration::ZERO);
             start.checked_add(elapsed)?.min(self.start.clone())
         } else {
             self.start.clone()
@@ -100,6 +105,12 @@ pub fn manual_period(range: ManualRange, now: &Zoned) -> Result<Period> {
         ManualRange::LastMonth => {
             let this = first_of_month(today);
             (first_of_month(this.yesterday()?), this, Step::Month)
+        }
+        ManualRange::ThisYear => (today.first_of_year(), tomorrow, Step::Year),
+        // 上一期是前面同樣長度的一段。
+        ManualRange::Between { since, until } => {
+            let days = since.duration_until(until).as_hours() / 24 + 1;
+            (since, until.tomorrow()?, Step::Days(days))
         }
     };
     Ok(Period {
@@ -229,12 +240,7 @@ mod tests {
     #[test]
     fn previous_periods() {
         let now = z("2026-11-13T10:00:00+08:00[Asia/Taipei]");
-        let prev = |r| {
-            manual_period(r, &now)
-                .unwrap()
-                .previous(&now)
-                .unwrap()
-        };
+        let prev = |r| manual_period(r, &now).unwrap().previous(&now).unwrap();
         let p = prev(ManualRange::LastMonth);
         assert_eq!(p.label(), "2026-09");
         let p = prev(ManualRange::Last7Days);
@@ -247,6 +253,16 @@ mod tests {
         assert_eq!(p.end.to_string(), "2026-10-13T10:00:00+08:00[Asia/Taipei]");
         let p = prev(ManualRange::Yesterday);
         assert_eq!(p.label(), "2026-11-11");
+        // 今年到現在 vs 去年同一天同一時間為止。
+        let p = prev(ManualRange::ThisYear);
+        assert_eq!(p.start.date().to_string(), "2025-01-01");
+        assert_eq!(p.end.to_string(), "2025-11-13T10:00:00+08:00[Asia/Taipei]");
+        let between = |a, b| ManualRange::Between {
+            since: jiff::civil::date(2026, 11, a),
+            until: jiff::civil::date(2026, 11, b),
+        };
+        assert_eq!(prev(between(8, 10)).label(), "2026-11-05 – 2026-11-07");
+        assert_eq!(prev(between(8, 8)).label(), "2026-11-07");
     }
 
     #[test]
@@ -261,11 +277,24 @@ mod tests {
             "2026-10"
         );
         assert_eq!(
+            manual_period(ManualRange::ThisYear, &now).unwrap().label(),
+            "2026-01-01 – 2026-11-13"
+        );
+        let custom = ManualRange::Between {
+            since: jiff::civil::date(2026, 11, 8),
+            until: jiff::civil::date(2026, 11, 10),
+        };
+        let p = manual_period(custom, &now).unwrap();
+        assert_eq!(p.label(), "2026-11-08 – 2026-11-10");
+        assert!(!p.is_partial(&now));
+        assert_eq!(
             manual_period(ManualRange::Last7Days, &now).unwrap().label(),
             "2026-11-07 – 2026-11-13"
         );
         assert_eq!(
-            manual_period(ManualRange::Last30Days, &now).unwrap().label(),
+            manual_period(ManualRange::Last30Days, &now)
+                .unwrap()
+                .label(),
             "2026-10-15 – 2026-11-13"
         );
     }

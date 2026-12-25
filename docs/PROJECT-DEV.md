@@ -1,6 +1,6 @@
 # 開發說明
 
-> 最後修改：2026-12-25 ｜ 基於 commit：`8018e16`
+> 最後修改：2026-12-25 ｜ 基於 commit：`ec01061`
 
 使用者文件：[INSTALL.md](INSTALL.md)（安裝、更新、常見問題）、[CLIENT-GUIDE.md](CLIENT-GUIDE.md)、[SERVER-TUI.md](SERVER-TUI.md)、[AGENT-TUI.md](AGENT-TUI.md)、[REMOTE-AGENT.md](REMOTE-AGENT.md)。
 
@@ -81,7 +81,7 @@ ui/
   state.slint          前後端介面：每頁一個 global；Nav 有目前的面板（分析／報告／管理）與側邊欄開關
   analysis_state.slint 分析面板的 global（篩選、總覽、報表、專案／Session、計費區塊）
   theme.slint          色彩與尺寸：兩種風格（極簡線條／圓潤柔和）× 深淺色，顏色用 `c(極簡深, 極簡淺, 圓潤深, 圓潤淺)` 選取
-  widgets/             小元件：common（PageFrame、FormRow、ListRow）、controls（自製的 Button、LineEdit、CheckBox、ComboBox、SpinBox、TimeField）、choices（Chip、ChoiceGrid、CheckGrid、Switch、TabBar、ConfirmSend）、icons、report_options（立即發送與排程共用的報告內容、範圍、頻道、底部動作列）、preview_pane、sidebar、title_bar（WindowCtl）、analysis（統計卡、頁首篩選、目前區塊卡片）、bar_chart、pie_chart（環圈圖：每塊的 SVG path 由 `src/analysis/share.rs` 算好，Slint 用 `Path` 疊起來）、range_bar（總覽的範圍快速選擇與自訂日期，用 std-widgets 的 `DatePickerPopup`）、price_list（模型價格搜尋）、confirm_dialog、discord_embed
+  widgets/             小元件：common（PageFrame、FormRow、ListRow）、controls（自製的 Button、LineEdit、CheckBox、ComboBox、SpinBox、TimeField）、choices（Chip、ChoiceGrid、CheckGrid、Switch、TabBar、ConfirmSend）、icons、report_options（立即發送與排程共用的報告內容、範圍、頻道、底部動作列）、preview_pane、sidebar、title_bar（WindowCtl）、analysis（統計卡、頁首篩選、目前區塊卡片）、bar_chart、pie_chart（環圈圖：每塊的 SVG path 由 `src/analysis/share.rs` 算好，Slint 用 `Path` 疊起來）、range_bar（總覽的範圍快速選擇）、date_range（起訖日期，總覽與立即發送共用，用 std-widgets 的 `DatePickerPopup`）、price_list（模型價格搜尋）、confirm_dialog、discord_embed
   pages/               每頁一個檔案
 lang/zh_TW/LC_MESSAGES/whatplus-client.po
 src/
@@ -100,7 +100,7 @@ src/
 ```
 
 - `.slint` 字串用 `@tr("English")`，翻譯放 `.po`（不使用 msgctxt）。新增或修改 `@tr` 後要同步更新 `.po`。
-- 控制項用 `widgets/controls.slint` 與 `choices.slint`，不要直接用 std-widgets 的 Button、ComboBox 等（形狀與配色配合不了兩種風格）。例外：ScrollView、ListView、StandardTableView、TextEdit、DatePickerPopup，以及 `range_bar` 的日期按鈕。
+- 控制項用 `widgets/controls.slint` 與 `choices.slint`，不要直接用 std-widgets 的 Button、ComboBox 等（形狀與配色配合不了兩種風格）。例外：ScrollView、ListView、StandardTableView、TextEdit、DatePickerPopup。
 - 發送報告用 `ConfirmSend` 在原位確認：第一次按下後 0.5 秒內不接受「確定發送」，避免連按兩下直接送出；設定一有變更就把 `armed` 設回 false。
 - 預覽由 `pages/live_preview.rs` 自動更新：最後一次變更後 350 ms 才送請求，只採用最新一次的回應，並用 `Ctx::call_quiet`（不顯示「處理中」、不停用按鈕）。
 - 下次送出與期間日期由 `schedule_time.rs` 依伺服器時區在客戶端計算，只用來顯示。規則要與伺服器的 `report/period.rs` 一致。
@@ -122,6 +122,7 @@ src/
 |---|---|
 | `SearchPrices` | 最多回傳 `PRICE_SEARCH_LIMIT` 筆。ccusage 的 `PricingMap` 沒有列舉模型的方法，模型名稱從它的 Debug 輸出取得（`what-pricing/src/catalog.rs`，有測試保護） |
 | `GetDiagnostics` | 純文字除錯資料（`api/admin_diagnostics.rs`、`db/diagnostics.rs`）與記憶體裡最近的 log（`logbuf.rs`）。**不放任何祕密**：不讀重啟 token、Discord token 或公鑰內容。客戶端的 `pages/debug_export.rs` 把它和自己的記錄（`debug_log.rs`，只記請求種類與結果）存成一個檔案 |
+| `PreviewReport`、`SendReport` 的 `range` | `ThisYear` 與 `Between { since, until }` 從 0.2.20 開始有。舊版伺服器回 `unsupported request`，客戶端改顯示「請更新伺服器」 |
 | `PreviewSchedule`、`RunSchedule` | 用表單上的排程（可以還沒儲存）產生或發送最近一期的報告，不更新排程的執行紀錄。預覽不需要頻道 |
 | `Response::Preview.embed` | 與送到 Discord 的 embed 相同。客戶端用 `StyledText` 畫出 Discord 樣式（`widgets/discord_embed.slint`、`src/embed.rs`）；舊版伺服器沒有這個欄位時改顯示純文字 |
 | `Schedule.last_result` | 最近一次執行的結果。`last_run_at` 在「等待第一次發送」（`RUN_WAITING`）與「錯過」（`RUN_MISSED`）時也會更新，所以要看 `last_result` 才知道有沒有送出 |

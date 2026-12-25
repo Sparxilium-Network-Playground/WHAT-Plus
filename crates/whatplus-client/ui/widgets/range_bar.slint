@@ -1,59 +1,7 @@
 // 總覽的範圍列：快速選擇（7／14／30／90 天、本月、上個月、今年、自訂），選自訂時顯示起訖日期按鈕。
-import { Button, DatePickerPopup, Date } from "std-widgets.slint";
-import { Theme } from "../theme.slint";
 import { Analysis, OverviewData } from "../analysis_state.slint";
 import { Segmented } from "analysis.slint";
-
-component DateButton inherits Rectangle {
-    in-out property <Date> date;
-    in property <string> title;
-    callback changed();
-
-    function pad(n: int) -> string {
-        return n < 10 ? "0" + n : "" + n;
-    }
-
-    width: button.preferred-width;
-    height: button.preferred-height;
-
-    button := Button {
-        width: 100%;
-        height: 100%;
-        text: root.date.year + "-" + pad(root.date.month) + "-" + pad(root.date.day);
-        clicked => { picker.show(); }
-    }
-
-    picker := DatePickerPopup {
-        x: 0;
-        y: root.height + 4px;
-        title: root.title;
-        date: root.date;
-        accepted(d) => {
-            root.date = d;
-            root.changed();
-        }
-    }
-}
-
-component CustomDates inherits HorizontalLayout {
-    spacing: 8px;
-    alignment: start;
-    DateButton {
-        title: @tr("Start date");
-        date <=> OverviewData.custom-since;
-        changed => { Analysis.load(); }
-    }
-    Text {
-        text: "→";
-        color: Theme.text-muted;
-        vertical-alignment: center;
-    }
-    DateButton {
-        title: @tr("End date");
-        date <=> OverviewData.custom-until;
-        changed => { Analysis.load(); }
-    }
-}
+import { DateRange } from "date_range.slint";
 
 export component RangeBar inherits VerticalLayout {
     property <bool> custom: OverviewData.range-index == OverviewData.range-options.length - 1;
@@ -68,5 +16,9 @@ export component RangeBar inherits VerticalLayout {
         }
     }
     // 日期放在下一列：英文介面在最小視窗時，同一列放不下。
-    if root.custom: CustomDates { }
+    if root.custom: DateRange {
+        since <=> OverviewData.custom-since;
+        until <=> OverviewData.custom-until;
+        changed => { Analysis.load(); }
+    }
 }

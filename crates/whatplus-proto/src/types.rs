@@ -305,6 +305,31 @@ pub enum ManualRange {
     Last30Days,
     ThisMonth,
     LastMonth,
+    /// 0.2.20 加入；較舊的伺服器會回 `unsupported request`。
+    ThisYear,
+    /// 自訂的起訖日期（含頭尾，伺服器時區），0.2.20 加入。
+    Between {
+        since: jiff::civil::Date,
+        until: jiff::civil::Date,
+    },
+}
+
+impl ManualRange {
+    /// 自訂期間最長幾天。
+    pub const MAX_DAYS: i64 = 366;
+
+    pub fn validate(&self) -> Result<(), String> {
+        if let Self::Between { since, until } = self {
+            if since > until {
+                return Err("the start date is after the end date".into());
+            }
+            let days = since.duration_until(*until).as_hours() / 24 + 1;
+            if days > Self::MAX_DAYS {
+                return Err(format!("the period is longer than {} days", Self::MAX_DAYS));
+            }
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

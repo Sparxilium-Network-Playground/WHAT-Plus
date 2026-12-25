@@ -114,6 +114,7 @@ pub fn delete_schedule(app: &App, id: i64) -> ApiResult {
 
 pub fn preview(app: &App, range: ManualRange, content: ReportContent, lang: Language) -> ApiResult {
     content.validate().map_err(ApiError::User)?;
+    range.validate().map_err(ApiError::User)?;
     let period = manual_period(range, &app.now())?;
     let card = report::build(app, &period, &content, lang)?;
     Ok(Response::Preview {
@@ -135,6 +136,7 @@ pub async fn send(
         return Err(ApiError::User("select at least one destination".into()));
     }
     let destinations = pick_destinations(app, ids)?;
+    range.validate().map_err(ApiError::User)?;
     let period = manual_period(range, &app.now())?;
     let results = send_report(app, &period, &content, &destinations, language).await?;
     Ok(Response::Sent { results })

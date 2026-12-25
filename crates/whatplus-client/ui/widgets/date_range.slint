@@ -1,0 +1,60 @@
+// 起訖日期：兩個日期按鈕，按下後開啟日期選擇器。
+import { DatePickerPopup, Date } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Icons } from "icons.slint";
+import { Button } from "controls.slint";
+
+component DateButton inherits Rectangle {
+    in-out property <Date> date;
+    in property <string> title;
+    callback changed();
+
+    function pad(n: int) -> string {
+        return n < 10 ? "0" + n : "" + n;
+    }
+
+    width: button.preferred-width;
+    height: 32px;
+
+    button := Button {
+        width: 100%;
+        height: 100%;
+        icon: Icons.calendar;
+        text: root.date.year + "-" + pad(root.date.month) + "-" + pad(root.date.day);
+        clicked => { picker.show(); }
+    }
+
+    picker := DatePickerPopup {
+        x: 0;
+        y: root.height + 4px;
+        title: root.title;
+        date: root.date;
+        accepted(d) => {
+            root.date = d;
+            root.changed();
+        }
+    }
+}
+
+export component DateRange inherits HorizontalLayout {
+    in-out property <Date> since;
+    in-out property <Date> until;
+    callback changed();
+    spacing: 8px;
+    alignment: start;
+    DateButton {
+        title: @tr("Start date");
+        date <=> root.since;
+        changed => { root.changed(); }
+    }
+    Text {
+        text: "→";
+        color: Theme.text-muted;
+        vertical-alignment: center;
+    }
+    DateButton {
+        title: @tr("End date");
+        date <=> root.until;
+        changed => { root.changed(); }
+    }
+}

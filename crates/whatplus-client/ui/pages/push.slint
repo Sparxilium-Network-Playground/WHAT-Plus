@@ -5,6 +5,7 @@ import { PushData, StatusBar } from "../state.slint";
 import { ComboBox } from "../widgets/controls.slint";
 import { ChoiceGrid, ConfirmSend } from "../widgets/choices.slint";
 import { ChannelList, ContentOptions, FooterBar, GroupLabel, ScopeOptions } from "../widgets/report_options.slint";
+import { DateRange } from "../widgets/date_range.slint";
 import { PreviewPane } from "../widgets/preview_pane.slint";
 
 component Settings inherits ScrollView {
@@ -24,9 +25,14 @@ component Settings inherits ScrollView {
             Text { text: PushData.range-label; color: Theme.text-muted; font-size: Theme.font-small + 1px; }
         }
         ChoiceGrid {
-            options: [@tr("Today"), @tr("Yesterday"), @tr("Last 7 days"), @tr("Last 30 days"), @tr("This month"), @tr("Last month")];
+            options: [@tr("Today"), @tr("Yesterday"), @tr("Last 7 days"), @tr("Last 30 days"), @tr("This month"), @tr("Last month"), @tr("This year"), @tr("Custom")];
             current-index <=> PushData.range-index;
             selected => { PushData.edited(); }
+        }
+        if PushData.range-index == 7: DateRange {
+            since <=> PushData.custom-since;
+            until <=> PushData.custom-until;
+            changed => { PushData.edited(); }
         }
         Rectangle { height: 8px; }
         GroupLabel { text: @tr("Report contents"); }

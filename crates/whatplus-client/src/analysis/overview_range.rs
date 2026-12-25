@@ -7,6 +7,7 @@ use what_query::{AnalysisQuery, MAX_OVERVIEW_DAYS, RangePreset};
 
 use super::common::{Vc, strings};
 use super::format;
+use crate::convert::{date_from_ui as from_ui, date_to_ui as to_ui, ordered_dates};
 use crate::{AppWindow, OverviewData};
 
 /// 預設選「最近 30 天」。
@@ -65,14 +66,8 @@ pub fn current(ui: &AppWindow) -> RangePreset {
 fn custom(a: Option<Date>, b: Option<Date>) -> RangePreset {
     let today = jiff::Zoned::now().date();
     let (a, b) = (a.unwrap_or(today), b.unwrap_or(today));
-    let (since, until) = if a <= b { (a, b) } else { (b, a) };
-    let earliest = until
-        .checked_sub(jiff::Span::new().days(MAX_OVERVIEW_DAYS - 1))
-        .unwrap_or(since);
-    RangePreset::Between {
-        since: since.max(earliest),
-        until,
-    }
+    let (since, until) = ordered_dates(a, b, MAX_OVERVIEW_DAYS);
+    RangePreset::Between { since, until }
 }
 
 /// 最近 N 天只送天數（舊版伺服器也看得懂）；其他範圍另外帶 `range`，
@@ -103,13 +98,9 @@ pub fn label(range: RangePreset, vc: &Vc) -> String {
         RangePreset::LastDays(n) => vc.t(&format!("Last {n} days"), &format!("最近 {n} 天")),
         RangePreset::ThisMonth => vc.t("This month", "本月"),
         RangePreset::LastMonth => vc.t("Last month", "上個月"),
-        RangePreset::LastMonths(n) => {
-            vc.t(&format!("Last {n} months"), &format!("最近 {n} 個月"))
-        }
+        RangePreset::LastMonths(n) => vc.t(&format!("Last {n} months"), &format!("最近 {n} 個月")),
         RangePreset::All => vc.t("All time", "全部"),
-        RangePreset::Between { since, until } if since == until => {
-            format::date_long(since, vc.zh)
-        }
+        RangePreset::Between { since, until } if since == until => format::date_long(since, vc.zh),
         RangePreset::Between { since, until } => {
             let fmt = |d: Date| {
                 if since.year() == until.year() {
@@ -136,23 +127,6 @@ pub fn matches(range: RangePreset, today: Date, first: Option<Date>, last: Optio
     let end = until.unwrap_or(today).min(today);
     let start = since.unwrap_or(end).min(end);
     first == Some(start) && last == Some(end)
-}
-
-fn to_ui(d: Date) -> crate::Date {
-    crate::Date {
-        year: d.year() as i32,
-        month: d.month() as i32,
-        day: d.day() as i32,
-    }
-}
-
-fn from_ui(d: &crate::Date) -> Option<Date> {
-    Date::new(
-        i16::try_from(d.year).ok()?,
-        i8::try_from(d.month).ok()?,
-        i8::try_from(d.day).ok()?,
-    )
-    .ok()
 }
 
 #[cfg(test)]
@@ -195,7 +169,12 @@ mod tests {
             since: date(2026, 11, 10),
             until: date(2026, 11, 30),
         };
-        assert!(matches(future, today, Some(date(2026, 11, 10)), Some(today)));
+        assert!(matches(
+            future,
+            today,
+            Some(date(2026, 11, 10)),
+            Some(today)
+        ));
     }
 
     #[test]

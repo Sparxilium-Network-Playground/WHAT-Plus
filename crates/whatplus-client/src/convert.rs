@@ -1,5 +1,6 @@
 //! 協定型別 ↔ Slint 結構。
 
+use jiff::civil::Date;
 use slint::{ModelRc, SharedString, VecModel};
 use whatplus_proto::{
     Destination, Language, ManualRange, ModelListing, ReportContent, ScheduleKind,
@@ -51,13 +52,47 @@ pub fn content_from_ui(c: &Content, filter: what_query::AnalysisFilter) -> Repor
     }
 }
 
-pub fn range_from_index(i: i32) -> ManualRange {
+pub fn date_to_ui(d: Date) -> crate::Date {
+    crate::Date {
+        year: d.year() as i32,
+        month: d.month() as i32,
+        day: d.day() as i32,
+    }
+}
+
+pub fn date_from_ui(d: &crate::Date) -> Option<Date> {
+    Date::new(
+        i16::try_from(d.year).ok()?,
+        i8::try_from(d.month).ok()?,
+        i8::try_from(d.day).ok()?,
+    )
+    .ok()
+}
+
+/// 把起訖日期排好順序；超過 `max_days` 天時保留後面的部分。
+pub fn ordered_dates(a: Date, b: Date, max_days: i64) -> (Date, Date) {
+    let (since, until) = if a <= b { (a, b) } else { (b, a) };
+    let earliest = until
+        .checked_sub(jiff::Span::new().days(max_days - 1))
+        .unwrap_or(since);
+    (since.max(earliest), until)
+}
+
+/// 立即發送的期間。`custom` 是自訂的起訖日期，排好順序並截到 `today` 為止。
+pub fn range_from_index(i: i32, custom: (Option<Date>, Option<Date>), today: Date) -> ManualRange {
     match i {
         0 => ManualRange::Today,
         2 => ManualRange::Last7Days,
         3 => ManualRange::Last30Days,
         4 => ManualRange::ThisMonth,
         5 => ManualRange::LastMonth,
+        6 => ManualRange::ThisYear,
+        7 => {
+            let pick = |d: Option<Date>| d.unwrap_or(today).min(today);
+            let (since, until) =
+                ordered_dates(pick(custom.0), pick(custom.1), ManualRange::MAX_DAYS);
+            ManualRange::Between { since, until }
+        }
         _ => ManualRange::Yesterday,
     }
 }
@@ -189,6 +224,25 @@ pub fn strings(items: impl IntoIterator<Item = String>) -> ModelRc<SharedString>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn custom_range_is_ordered_and_capped() {
+        let d = jiff::civil::date;
+        let today = d(2026, 12, 25);
+        let range = |a, b| range_from_index(7, (Some(a), Some(b)), today);
+        let between = |since, until| ManualRange::Between { since, until };
+        assert_eq!(
+            range(d(2026, 12, 16), d(2026, 12, 10)),
+            between(d(2026, 12, 10), d(2026, 12, 16))
+        );
+        assert_eq!(
+            range(d(2026, 12, 20), d(2027, 1, 5)),
+            between(d(2026, 12, 20), today)
+        );
+        let long = range(d(2020, 1, 1), today);
+        assert_eq!(long, between(d(2025, 12, 25), today));
+        assert!(long.validate().is_ok());
+    }
 
     #[test]
     fn schedule_round_trip() {

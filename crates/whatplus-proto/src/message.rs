@@ -190,6 +190,29 @@ impl Response {
 mod tests {
     use super::*;
 
+    /// 原有的期間格式不變，舊版伺服器與客戶端仍看得懂。
+    #[test]
+    fn manual_range_format() {
+        let json = |r: ManualRange| serde_json::to_string(&r).unwrap();
+        assert_eq!(json(ManualRange::Last7Days), r#""last7_days""#);
+        let custom = ManualRange::Between {
+            since: jiff::civil::date(2026, 12, 10),
+            until: jiff::civil::date(2026, 12, 16),
+        };
+        let text = json(custom);
+        assert_eq!(
+            text,
+            r#"{"between":{"since":"2026-12-10","until":"2026-12-16"}}"#
+        );
+        assert_eq!(serde_json::from_str::<ManualRange>(&text).unwrap(), custom);
+        assert!(custom.validate().is_ok());
+        let range = |since, until| ManualRange::Between { since, until }.validate();
+        let d = jiff::civil::date;
+        assert!(range(d(2026, 12, 2), d(2026, 12, 1)).is_err());
+        assert!(range(d(2024, 1, 1), d(2024, 12, 31)).is_ok());
+        assert!(range(d(2025, 1, 1), d(2026, 1, 2)).is_err());
+    }
+
     /// 舊版客戶端的 SendReport 沒有 language 欄位，仍要能解析（各頻道用自己的語言）。
     #[test]
     fn send_report_language_is_optional() {

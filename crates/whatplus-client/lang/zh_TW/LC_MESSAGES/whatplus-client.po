@@ -186,6 +186,12 @@ msgstr "本月"
 msgid "Last month"
 msgstr "上個月"
 
+msgid "This year"
+msgstr "今年"
+
+msgid "Custom"
+msgstr "自訂"
+
 msgid "No channels yet. Add one under Discord channels."
 msgstr "還沒有頻道，請先到「Discord 頻道」新增。"
 

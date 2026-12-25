@@ -29,7 +29,7 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
 pub fn update_preview(ctx: &Ctx, ui: &AppWindow) {
     ui.global::<ScheduleData>().set_preview_loading(true);
     PREVIEW.with(|p| {
-        p.schedule(ctx, preview_request, |ui, result| {
+        p.schedule(ctx, preview_request, |_, ui, result| {
             let d = ui.global::<ScheduleData>();
             d.set_preview_loading(false);
             match result {
@@ -44,7 +44,7 @@ pub fn update_preview(ctx: &Ctx, ui: &AppWindow) {
     });
 }
 
-fn preview_request(ui: &AppWindow) -> Request {
+fn preview_request(_: &Ctx, ui: &AppWindow) -> Request {
     let d = ui.global::<ScheduleData>();
     Request::PreviewSchedule {
         schedule: form_schedule(&d),

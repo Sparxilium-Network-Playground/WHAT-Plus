@@ -56,6 +56,8 @@ pub fn range_label(range: ManualRange, now: &Zoned) -> Option<String> {
             let last = today.first_of_month().yesterday().ok()?;
             (last.first_of_month(), last)
         }
+        ManualRange::ThisYear => (today.first_of_year(), today),
+        ManualRange::Between { since, until } => (since, until),
     };
     Some(if start == end {
         start.to_string()
@@ -126,6 +128,7 @@ mod tests {
         assert_eq!(label(ManualRange::Yesterday), "2026-12-24");
         assert_eq!(label(ManualRange::Last7Days), "2026-12-19 – 2026-12-25");
         assert_eq!(label(ManualRange::LastMonth), "2026-11-01 – 2026-11-30");
+        assert_eq!(label(ManualRange::ThisYear), "2026-01-01 – 2026-12-25");
     }
 
     #[test]

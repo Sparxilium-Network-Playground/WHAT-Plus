@@ -10,6 +10,9 @@ use whatplus_proto::{Request, Response};
 use crate::ctx::Ctx;
 use crate::{AppWindow, Embed};
 
+/// 預覽內容：Discord 樣式與純文字，或錯誤訊息。
+type Preview = Result<(Embed, String), String>;
+
 const DELAY: Duration = Duration::from_millis(350);
 
 #[derive(Default)]
@@ -24,8 +27,8 @@ impl LivePreview {
     pub fn schedule(
         &self,
         ctx: &Ctx,
-        build: fn(&AppWindow) -> Request,
-        show: fn(&AppWindow, Result<(Embed, String), String>),
+        build: fn(&Ctx, &AppWindow) -> Request,
+        show: fn(&Ctx, &AppWindow, Preview),
     ) {
         let current = self.generation.fetch_add(1, Ordering::Relaxed) + 1;
         let generation = self.generation.clone();
@@ -33,11 +36,12 @@ impl LivePreview {
         self.timer.start(TimerMode::SingleShot, DELAY, move || {
             let Some(ui) = ctx.ui.upgrade() else { return };
             let generation = generation.clone();
-            ctx.call_quiet(build(&ui), move |ctx, ui, result| {
+            ctx.call_quiet(build(&ctx, &ui), move |ctx, ui, result| {
                 if generation.load(Ordering::Relaxed) != current {
                     return;
                 }
                 show(
+                    ctx,
                     ui,
                     match result {
                         Ok(Response::Preview { text, embed }) => {
