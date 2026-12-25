@@ -1,6 +1,7 @@
 //! 報告卡片：送到 Discord 時是一則 embed，給客戶端預覽時轉成純文字。
 //!
-//! 所有欄位在建立後經 [`Card::fit`] 套用 Discord embed 的長度上限，超出的部分截斷並加上「…」。
+//! 所有欄位在建立後經 [`Card::fit`] 套用 Discord embed 的長度上限，超出的部分截斷並加上「…」；
+//! [`Card::pages`] 則把放不下的欄位移到下一則訊息。
 //! 資料值在放進卡片之前已經過 [`crate::sanitize::clean`]。
 
 /// 一般報告。
@@ -19,6 +20,8 @@ pub const FIELD_VALUE_LIMIT: usize = 1024;
 const FOOTER_LIMIT: usize = 2048;
 /// 整個 embed 的字元總數上限 6000，留一點餘裕。
 const TOTAL_LIMIT: usize = 5800;
+/// 標題後面的頁碼最多占的長度。
+const PAGE_MARK: usize = 10;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Field {
@@ -53,21 +56,58 @@ impl Card {
         });
     }
 
-    /// 套用 Discord 的長度上限。多行的內容依行截斷，不會切在一行的中間。
-    pub fn fit(mut self) -> Self {
+    /// 各段文字分別套用長度上限。多行的內容依行截斷，不會切在一行的中間。
+    fn fit_texts(&mut self) {
         self.title = truncate(&self.title, TITLE_LIMIT);
         self.description = truncate_lines(&self.description, DESCRIPTION_LIMIT);
         self.footer = truncate(&self.footer, FOOTER_LIMIT);
-        self.fields.truncate(FIELD_COUNT_LIMIT);
         for f in &mut self.fields {
             f.name = truncate(&f.name, FIELD_NAME_LIMIT);
             f.value = truncate_lines(&f.value, FIELD_VALUE_LIMIT);
         }
+    }
+
+    /// 套用 Discord 的長度上限，只留一則訊息放得下的內容。
+    pub fn fit(mut self) -> Self {
+        self.fields.truncate(FIELD_COUNT_LIMIT);
+        self.fit_texts();
         // 總長超過時從最後一個欄位開始丟掉。
         while self.total_chars() > TOTAL_LIMIT && !self.fields.is_empty() {
             self.fields.pop();
         }
         self
+    }
+
+    /// 套用 Discord 的長度上限，放不下的欄位移到下一則。超過一則時標題加上 `(1/3)`。
+    pub fn pages(mut self) -> Vec<Self> {
+        self.fit_texts();
+        let fields = std::mem::take(&mut self.fields);
+        let next = Self {
+            description: String::new(),
+            ..self.clone()
+        };
+        let mut pages = vec![self];
+        for f in fields {
+            let size = f.name.chars().count() + f.value.chars().count();
+            let page = pages.last().expect("never empty");
+            if page.fields.len() >= FIELD_COUNT_LIMIT
+                || page.total_chars() + size + PAGE_MARK > TOTAL_LIMIT
+            {
+                pages.push(next.clone());
+            }
+            pages.last_mut().expect("never empty").fields.push(f);
+        }
+        let total = pages.len();
+        if total > 1 {
+            for (i, page) in pages.iter_mut().enumerate() {
+                page.title = format!(
+                    "{} ({}/{total})",
+                    truncate(&page.title, TITLE_LIMIT - PAGE_MARK),
+                    i + 1
+                );
+            }
+        }
+        pages
     }
 
     fn total_chars(&self) -> usize {
@@ -168,6 +208,30 @@ mod tests {
         assert!(card.fields[0].value.chars().count() <= FIELD_VALUE_LIMIT);
         assert!(card.fields[0].value.ends_with("\n…"));
         assert!(card.total_chars() <= TOTAL_LIMIT);
+    }
+
+    #[test]
+    fn pages_keep_every_field_within_limits() {
+        let mut card = Card::new("Report", COLOR_REPORT);
+        card.description = "d".repeat(500);
+        assert_eq!(card.clone().pages()[0].title, "Report");
+        for i in 0..30 {
+            card.field(format!("f{i}"), &["x".repeat(1000)]);
+        }
+        let pages = card.pages();
+        assert!(pages.len() > 1);
+        assert_eq!(pages[0].title, format!("Report (1/{})", pages.len()));
+        assert!(pages[1].description.is_empty());
+        assert!(pages.iter().all(|p| {
+            p.total_chars() <= TOTAL_LIMIT && (1..=FIELD_COUNT_LIMIT).contains(&p.fields.len())
+        }));
+        let names: Vec<_> = pages
+            .iter()
+            .flat_map(|p| &p.fields)
+            .map(|f| &f.name)
+            .collect();
+        assert_eq!(names.len(), 30);
+        assert_eq!(names[29], "f29");
     }
 
     #[test]

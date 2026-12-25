@@ -474,6 +474,15 @@ msgstr "費用至少"
 msgid "Others are grouped as \"Other\"."
 msgstr "其餘併入「其他」。"
 
+msgid "Raise the limit (up to 256 models)"
+msgstr "放寬上限（最多 256 個模型）"
+
+msgid "Long reports are sent as several messages."
+msgstr "內容太長時會分成多則訊息發送。"
+
+msgid "Too long for one message; sent as {} messages."
+msgstr "一則訊息放不下，會分成 {} 則發送。"
+
 msgid "Tools"
 msgstr "工具"
 

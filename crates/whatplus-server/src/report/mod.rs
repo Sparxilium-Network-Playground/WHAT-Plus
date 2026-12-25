@@ -23,8 +23,8 @@ pub struct Previous {
     pub partial: bool,
 }
 
-/// 產生一份報告卡片。
-pub fn build(app: &App, period: &Period, content: &ReportContent, lang: Language) -> Result<Card> {
+/// 產生一份報告；每張卡片是一則訊息，平常只有一張。
+pub fn build(app: &App, period: &Period, content: &ReportContent, lang: Language) -> Result<Vec<Card>> {
     let records = load(&app.store, period, content)?;
     let mut data = aggregate::aggregate(&records);
     if content.totals && content.compare {

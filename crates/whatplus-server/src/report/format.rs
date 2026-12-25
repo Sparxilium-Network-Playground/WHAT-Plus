@@ -22,6 +22,7 @@ struct Texts {
     by_machine: &'static str,
     top_projects: &'static str,
     other: &'static str,
+    continued: &'static str,
     requests: &'static str,
     tokens: &'static str,
     token_detail: &'static str,
@@ -48,6 +49,7 @@ const EN: Texts = Texts {
     by_machine: "By machine",
     top_projects: "Top projects",
     other: "Other",
+    continued: " (continued)",
     requests: "requests",
     tokens: "tokens",
     token_detail: "Token details",
@@ -74,6 +76,7 @@ const ZH_TW: Texts = Texts {
     by_machine: "各機器",
     top_projects: "專案排行",
     other: "其他",
+    continued: "（續）",
     requests: "次請求",
     tokens: "tokens",
     token_detail: "Token 明細",
@@ -123,14 +126,15 @@ fn line(t: &Texts, name: &str, u: &UsageTotals, show_tokens: bool) -> String {
     }
 }
 
-/// 產生報告卡片。標題是報告種類，說明是期間與總計，其餘每個區塊一個欄位。
+/// 產生報告卡片，每張是一則訊息；只有放寬模型數量時才會超過一張。
+/// 標題是報告種類，說明是期間與總計，其餘每個區塊一個欄位。
 pub fn render(
     data: &ReportData,
     period: &Period,
     timezone: &str,
     content: &ReportContent,
     lang: Language,
-) -> Card {
+) -> Vec<Card> {
     let t = texts(lang);
     let title = match period.kind {
         ReportKind::Daily => t.daily,
@@ -152,7 +156,7 @@ pub fn render(
         description.push(t.no_usage.to_string());
         let mut card = Card::new(title, COLOR_EMPTY);
         card.description = description.join("\n");
-        return card.fit();
+        return vec![card.fit()];
     }
 
     let mut card = Card::new(title, COLOR_REPORT);
@@ -190,7 +194,21 @@ pub fn render(
         card.field(t.by_tool, &lines);
     }
     if content.by_model && !data.by_model.is_empty() {
-        card.field(t.by_model, &model_lines(t, &data.by_model, content.models, tok));
+        if content.expand_models {
+            let lines = expanded_model_lines(t, &data.by_model, content.models, tok);
+            for (i, part) in split_lines(&lines, FIELD_VALUE_LIMIT)
+                .into_iter()
+                .enumerate()
+            {
+                let suffix = if i == 0 { "" } else { t.continued };
+                card.field(format!("{}{suffix}", t.by_model), part);
+            }
+        } else {
+            card.field(
+                t.by_model,
+                &model_lines(t, &data.by_model, content.models, tok),
+            );
+        }
     }
     if content.by_machine && !data.by_machine.is_empty() {
         let lines: Vec<String> = data
@@ -215,7 +233,11 @@ pub fn render(
             .collect();
         card.field(t.top_projects, &lines);
     }
-    card.fit()
+    if content.expand_models {
+        card.pages()
+    } else {
+        vec![card.fit()]
+    }
 }
 
 /// 各類 token 一行一項，附上占總數的比例，例如 `• Cache read: **12.52B** · 97.8%`。
@@ -255,7 +277,9 @@ fn previous_line(t: &Texts, current: f64, prev: &super::Previous) -> String {
             money(diff.abs())
         )
     };
-    t.previous.replace("{label}", &label).replace("{value}", &value)
+    t.previous
+        .replace("{label}", &label)
+        .replace("{value}", &value)
 }
 
 /// 篩選條件的說明，例如 `desktop, laptop · Claude Code`。名稱太多時只列前幾個。
@@ -292,29 +316,73 @@ fn model_lines(
     listing: ModelListing,
     tok: bool,
 ) -> Vec<String> {
-    let mut shown = match listing {
-        ModelListing::All => models.len(),
-        ModelListing::Top(n) => models.len().min(n as usize),
-        ModelListing::MinCost(min) => models.iter().take_while(|(_, u)| u.cost_usd >= min).count(),
-    };
+    let mut shown = listed_count(models, listing);
     loop {
-        let mut lines: Vec<String> = models[..shown]
-            .iter()
-            .map(|(model, u)| line(t, &clean(model, NAME_LIMIT), u, tok))
-            .collect();
-        if shown < models.len() {
-            let mut other = UsageTotals::default();
-            for (_, u) in &models[shown..] {
-                other.merge(u);
-            }
-            lines.push(line(t, t.other, &other, tok));
-        }
+        let lines = first_models(t, models, shown, tok);
         let length: usize = lines.iter().map(|l| l.chars().count() + 1).sum();
         if length <= FIELD_VALUE_LIMIT || shown == 0 {
             return lines;
         }
         shown -= 1;
     }
+}
+
+/// 放寬上限：最多列出 [`ModelListing::MAX_EXPANDED`] 個，不管欄位長度。
+fn expanded_model_lines(
+    t: &Texts,
+    models: &[(String, UsageTotals)],
+    listing: ModelListing,
+    tok: bool,
+) -> Vec<String> {
+    let shown = listed_count(models, listing).min(ModelListing::MAX_EXPANDED as usize);
+    first_models(t, models, shown, tok)
+}
+
+fn listed_count(models: &[(String, UsageTotals)], listing: ModelListing) -> usize {
+    match listing {
+        ModelListing::All => models.len(),
+        ModelListing::Top(n) => models.len().min(n as usize),
+        ModelListing::MinCost(min) => models.iter().take_while(|(_, u)| u.cost_usd >= min).count(),
+    }
+}
+
+/// 前 `shown` 個模型各一行，其餘加總成「其他」。
+fn first_models(
+    t: &Texts,
+    models: &[(String, UsageTotals)],
+    shown: usize,
+    tok: bool,
+) -> Vec<String> {
+    let mut lines: Vec<String> = models[..shown]
+        .iter()
+        .map(|(model, u)| line(t, &clean(model, NAME_LIMIT), u, tok))
+        .collect();
+    if shown < models.len() {
+        let mut other = UsageTotals::default();
+        for (_, u) in &models[shown..] {
+            other.merge(u);
+        }
+        lines.push(line(t, t.other, &other, tok));
+    }
+    lines
+}
+
+/// 依長度上限把整行分成幾段（換行也算一個字元）。
+fn split_lines(lines: &[String], limit: usize) -> Vec<&[String]> {
+    let mut parts = Vec::new();
+    let (mut start, mut length) = (0, 0);
+    for (i, l) in lines.iter().enumerate() {
+        let size = l.chars().count() + 1;
+        if i > start && length + size > limit {
+            parts.push(&lines[start..i]);
+            (start, length) = (i, 0);
+        }
+        length += size;
+    }
+    if start < lines.len() {
+        parts.push(&lines[start..]);
+    }
+    parts
 }
 
 /// 「這個頻道已設定為報告目的地」的測試卡片。
@@ -351,7 +419,8 @@ mod tests {
             "Asia/Taipei",
             &ReportContent::default(),
             Language::En,
-        );
+        )
+        .remove(0);
         assert!(en.description.contains("No usage"));
         assert_eq!(en.color, COLOR_EMPTY);
         assert!(en.fields.is_empty());
@@ -361,7 +430,8 @@ mod tests {
             "Asia/Taipei",
             &ReportContent::default(),
             Language::ZhTw,
-        );
+        )
+        .remove(0);
         assert!(zh.description.contains("沒有用量"));
     }
 
@@ -401,14 +471,14 @@ mod tests {
             tokens: true,
             ..Default::default()
         };
-        let card = render(&data, &p, "Asia/Taipei", &content, Language::ZhTw);
+        let card = render(&data, &p, "Asia/Taipei", &content, Language::ZhTw).remove(0);
         assert_eq!(card.fields[0].name, "Token 明細");
         assert_eq!(
             card.fields[0].value,
             "• 輸入: **1.5K** · 15.0%\n• 輸出: **500** · 5.0%\n• 快取寫入: **0** · 0.0%\n• 快取讀取: **8.0K** · 80.0%"
         );
         content.tokens = false;
-        let card = render(&data, &p, "Asia/Taipei", &content, Language::ZhTw);
+        let card = render(&data, &p, "Asia/Taipei", &content, Language::ZhTw).remove(0);
         assert!(card.fields.iter().all(|f| f.name != "Token 明細"));
     }
 
@@ -432,7 +502,10 @@ mod tests {
             totals: UsageTotals::default(),
             partial: false,
         };
-        assert_eq!(previous_line(&EN, 5.0, &none), "Previous period 2026-10: no usage");
+        assert_eq!(
+            previous_line(&EN, 5.0, &none),
+            "Previous period 2026-10: no usage"
+        );
     }
 
     #[test]
@@ -443,8 +516,11 @@ mod tests {
         content.filter.machines = vec!["desktop".into()];
         content.filter.sources = vec![Source::Codex, Source::ClaudeCode];
         let data = ReportData::default();
-        let card = render(&data, &p, "Asia/Taipei", &content, Language::En);
-        assert!(card.description.contains("_Only: desktop · Claude Code, Codex_"));
+        let card = render(&data, &p, "Asia/Taipei", &content, Language::En).remove(0);
+        assert!(
+            card.description
+                .contains("_Only: desktop · Claude Code, Codex_")
+        );
     }
 
     #[test]
@@ -464,12 +540,71 @@ mod tests {
         assert!(min[1].contains("m1"));
         // 全部列出但超過欄位長度時，最後的模型併入「其他」。
         let many: Vec<(String, UsageTotals)> = (0..100)
-            .map(|i| (format!("model-with-a-long-name-{i:03}"), usage(100.0 - i as f64)))
+            .map(|i| {
+                (
+                    format!("model-with-a-long-name-{i:03}"),
+                    usage(100.0 - i as f64),
+                )
+            })
             .collect();
         let all = model_lines(&EN, &many, ModelListing::All, true);
         let length: usize = all.iter().map(|l| l.chars().count() + 1).sum();
         assert!(length <= FIELD_VALUE_LIMIT);
         assert!(all.last().unwrap().contains("Other"));
+    }
+
+    #[test]
+    fn expanded_models_use_several_messages() {
+        let now: jiff::Zoned = "2026-11-13T10:00:00+08:00[Asia/Taipei]".parse().unwrap();
+        let p = manual_period(ManualRange::Today, &now).unwrap();
+        let data = |n: usize| ReportData {
+            totals: usage(1.0),
+            by_model: (0..n)
+                .map(|i| {
+                    (
+                        format!("model-with-a-long-name-{i:03}"),
+                        usage(1000.0 - i as f64),
+                    )
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let mut content = ReportContent {
+            models: ModelListing::All,
+            expand_models: true,
+            ..Default::default()
+        };
+        let listed = |cards: &[Card]| -> Vec<String> {
+            cards
+                .iter()
+                .flat_map(|c| &c.fields)
+                .filter(|f| f.name.starts_with("各模型"))
+                .flat_map(|f| f.value.lines().map(String::from).collect::<Vec<_>>())
+                .collect()
+        };
+        let render = |d: &ReportData, c: &ReportContent| {
+            super::render(d, &p, "Asia/Taipei", c, Language::ZhTw)
+        };
+        // 剛好 256 個：全部列出，沒有「其他」。
+        let cards = render(&data(256), &content);
+        assert!(cards.len() > 1);
+        assert!(cards[0].title.ends_with(&format!("(1/{})", cards.len())));
+        assert_eq!(cards[0].fields[0].name, "各模型");
+        assert_eq!(cards[0].fields[1].name, "各模型（續）");
+        let lines = listed(&cards);
+        assert_eq!(lines.len(), 256);
+        assert!(lines[255].contains("-255"));
+        // 超過 256 個：多的併入「其他」。
+        let lines = listed(&render(&data(300), &content));
+        assert_eq!(lines.len(), 257);
+        assert!(lines[256].contains("其他"));
+        // 內容少時仍是一則，標題不加頁碼。
+        let cards = render(&data(3), &content);
+        assert_eq!(cards.len(), 1);
+        assert_eq!(cards[0].title, "用量報告");
+        // 沒勾選時維持一則。
+        content.expand_models = false;
+        assert_eq!(render(&data(256), &content).len(), 1);
     }
 
     #[test]

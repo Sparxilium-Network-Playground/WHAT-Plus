@@ -71,13 +71,13 @@ impl Discord {
         tokio::task::spawn_blocking(move || rest.guilds()).await?
     }
 
-    /// 把卡片發成一則 embed 訊息；結果寫入 destination_health 並回傳說明。
-    pub async fn deliver(&self, dest: &Destination, card: &Card) -> String {
+    /// 依序發送卡片，每張一則 embed 訊息，失敗就停止；結果寫入 destination_health 並回傳說明。
+    pub async fn deliver(&self, dest: &Destination, cards: &[Card]) -> String {
         let result = match self.rest() {
             Ok(rest) => {
                 let channel = dest.channel_id.clone();
-                let card = card.clone();
-                tokio::task::spawn_blocking(move || rest.send_card(&channel, &card))
+                let cards = cards.to_vec();
+                tokio::task::spawn_blocking(move || rest.send_cards(&channel, &cards))
                     .await
                     .map_err(anyhow::Error::from)
                     .and_then(|r| r)

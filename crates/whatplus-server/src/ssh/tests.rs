@@ -264,7 +264,11 @@ async fn tofu_roles_and_upload() {
     assert_eq!(desktop.record_count, 2);
 
     // 預覽報告包含機器名稱。
-    let Response::Preview { text, embed } = admin
+    let Response::Preview {
+        text,
+        embed,
+        embeds,
+    } = admin
         .request(Request::PreviewReport {
             range: whatplus_proto::ManualRange::Today,
             content: Default::default(),
@@ -278,6 +282,7 @@ async fn tofu_roles_and_upload() {
     assert!(text.contains("desktop"), "{text}");
     // 結構化的 embed 與純文字預覽內容一致。
     let embed = embed.expect("embed");
+    assert_eq!(embeds, std::slice::from_ref(&embed));
     assert!(text.starts_with(&format!("**{}**", embed.title)), "{text}");
     assert_eq!(embed.footer, "WHAT Plus");
     assert!(!embed.fields.is_empty());
@@ -296,7 +301,10 @@ async fn tofu_roles_and_upload() {
     else {
         panic!()
     };
-    assert!(text.contains("No usage") && text.contains("Only: nobody"), "{text}");
+    assert!(
+        text.contains("No usage") && text.contains("Only: nobody"),
+        "{text}"
+    );
 
     // 排程預覽不需要頻道（期間是最近一期：每天 9:00 的排程報告前一天或前兩天）；立即發送需要。
     let schedule = whatplus_proto::Schedule {
@@ -320,7 +328,12 @@ async fn tofu_roles_and_upload() {
         panic!()
     };
     assert!(text.contains("Daily usage report"), "{text}");
-    assert!(admin.request(Request::RunSchedule { schedule }).await.is_err());
+    assert!(
+        admin
+            .request(Request::RunSchedule { schedule })
+            .await
+            .is_err()
+    );
 
     // 除錯資料包含各機器的紀錄統計，不含公鑰內容。
     let Response::Diagnostics { text } = admin.request(Request::GetDiagnostics).await.unwrap()
@@ -373,9 +386,24 @@ async fn tofu_roles_and_upload() {
         },
         filter: what_query::AnalysisFilter::default(),
     };
-    assert!(admin.request(between("2026-01-01", "2026-01-31")).await.is_ok());
-    assert!(admin.request(between("2026-01-31", "2026-01-01")).await.is_err());
-    assert!(admin.request(between("2024-01-01", "2026-01-01")).await.is_err());
+    assert!(
+        admin
+            .request(between("2026-01-01", "2026-01-31"))
+            .await
+            .is_ok()
+    );
+    assert!(
+        admin
+            .request(between("2026-01-31", "2026-01-01"))
+            .await
+            .is_err()
+    );
+    assert!(
+        admin
+            .request(between("2024-01-01", "2026-01-01"))
+            .await
+            .is_err()
+    );
     // 每小時報表最長 31 天。
     let hours = |range| Request::Analyze {
         query: what_query::AnalysisQuery::Hours { range },
@@ -392,8 +420,18 @@ async fn tofu_roles_and_upload() {
         what_query::AnalysisResult::Hours { report } => assert_eq!(report.series.len(), 72),
         other => panic!("{other:?}"),
     }
-    assert!(admin.request(hours(what_query::RangePreset::LastDays(32))).await.is_err());
-    assert!(admin.request(hours(what_query::RangePreset::All)).await.is_err());
+    assert!(
+        admin
+            .request(hours(what_query::RangePreset::LastDays(32)))
+            .await
+            .is_err()
+    );
+    assert!(
+        admin
+            .request(hours(what_query::RangePreset::All))
+            .await
+            .is_err()
+    );
 
     // 搜尋價格表；過長的關鍵字被拒絕。
     let Response::PriceList { models, total } = admin
@@ -522,7 +560,10 @@ async fn websocket_entry_accepts_agent_keys_only() {
     );
     assert_eq!(laptop.last_client.as_deref(), Some("test"));
     let me = keys.iter().find(|k| k.name == "me").unwrap();
-    assert_eq!(me.last_seen_entry, Some(whatplus_proto::ConnectionEntry::Direct));
+    assert_eq!(
+        me.last_seen_entry,
+        Some(whatplus_proto::ConnectionEntry::Direct)
+    );
     let Response::Status { status } = admin.request(Request::Status).await.unwrap() else {
         panic!()
     };

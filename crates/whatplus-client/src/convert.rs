@@ -29,6 +29,7 @@ pub fn content_to_ui(c: ReportContent) -> Content {
         model_mode: mode,
         model_top: top as i32,
         model_min_cost: min_cost.into(),
+        model_expand: c.expand_models,
     }
 }
 
@@ -48,6 +49,7 @@ pub fn content_from_ui(c: &Content, filter: what_query::AnalysisFilter) -> Repor
         tokens: c.tokens,
         compare: c.compare,
         models,
+        expand_models: c.model_expand,
         filter,
     }
 }

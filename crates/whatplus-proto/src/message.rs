@@ -153,6 +153,9 @@ pub enum Response {
         /// 舊版伺服器沒有這個欄位，客戶端改顯示 `text`。
         #[serde(default)]
         embed: Option<EmbedPreview>,
+        /// 會送出的每一則訊息，第一則與 `embed` 相同。0.2.21 之前的伺服器沒有這個欄位。
+        #[serde(default)]
+        embeds: Vec<EmbedPreview>,
     },
     /// 每個目的地的發送結果。
     Sent {

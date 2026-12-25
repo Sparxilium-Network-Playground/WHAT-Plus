@@ -70,8 +70,8 @@ fn edited(ctx: &Ctx) {
             let d = ui.global::<PushData>();
             d.set_preview_loading(false);
             match result {
-                Ok((embed, text)) => {
-                    d.set_embed(embed);
+                Ok((embeds, text)) => {
+                    d.set_embeds(embeds);
                     d.set_preview(text.into());
                     d.set_preview_error("".into());
                 }

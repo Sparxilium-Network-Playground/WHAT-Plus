@@ -6,11 +6,7 @@ use whatplus_proto::EmbedPreview;
 
 use crate::{Embed, EmbedField};
 
-/// `None`（舊版伺服器）時回傳 `valid: false`，畫面改顯示純文字。
-pub fn to_ui(embed: Option<&EmbedPreview>, zh: bool) -> Embed {
-    let Some(e) = embed else {
-        return Embed::default();
-    };
+pub fn to_ui(e: &EmbedPreview, zh: bool) -> Embed {
     let now = Zoned::now();
     let fields: Vec<EmbedField> = e
         .fields
@@ -21,7 +17,6 @@ pub fn to_ui(embed: Option<&EmbedPreview>, zh: bool) -> Embed {
         })
         .collect();
     Embed {
-        valid: true,
         title: unescape(&e.title).into(),
         description: markdown(&e.description),
         has_description: !e.description.is_empty(),
@@ -114,10 +109,5 @@ mod tests {
     fn blank_lines_are_kept() {
         assert_eq!(keep_blank_lines("a\n\nb"), "a\n\u{00A0}\nb");
         assert_eq!(keep_blank_lines("a\nb"), "a\nb");
-    }
-
-    #[test]
-    fn missing_embed_falls_back() {
-        assert!(!to_ui(None, true).valid);
     }
 }

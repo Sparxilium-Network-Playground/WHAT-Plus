@@ -1,15 +1,15 @@
 //! 管理客戶端：狀態、Discord 目的地、排程、手動推送。
 
 use whatplus_proto::{
-    Destination, Language, ManualRange, ReportContent, Response, Schedule, ServerStatus,
-    WebSocketStatus,
+    Destination, EmbedPreview, Language, ManualRange, ReportContent, Response, Schedule,
+    ServerStatus, WebSocketStatus,
 };
 
 use super::{ApiError, ApiResult};
 use crate::app::App;
 use crate::db::runtime;
 use crate::delivery::{pick_destinations, send_report};
-use crate::report::{self, period::manual_period};
+use crate::report::{self, card::Card, period::manual_period};
 use crate::validate;
 
 pub fn status(app: &App) -> ApiResult {
@@ -83,7 +83,10 @@ pub async fn test_destination(app: &App, id: i64) -> ApiResult {
         .destination(id)?
         .ok_or_else(|| ApiError::User("destination not found".into()))?;
     let card = crate::report::format::test_card(&dest.name, dest.language);
-    let result = app.discord.deliver(&dest, &card).await;
+    let result = app
+        .discord
+        .deliver(&dest, std::slice::from_ref(&card))
+        .await;
     Ok(Response::Sent {
         results: vec![result],
     })
@@ -112,15 +115,22 @@ pub fn delete_schedule(app: &App, id: i64) -> ApiResult {
     Ok(Response::Ok)
 }
 
+fn preview_response(cards: &[Card]) -> Response {
+    let text: Vec<String> = cards.iter().map(Card::to_text).collect();
+    let embeds: Vec<EmbedPreview> = cards.iter().map(Into::into).collect();
+    Response::Preview {
+        text: text.join("\n\n"),
+        embed: embeds.first().cloned(),
+        embeds,
+    }
+}
+
 pub fn preview(app: &App, range: ManualRange, content: ReportContent, lang: Language) -> ApiResult {
     content.validate().map_err(ApiError::User)?;
     range.validate().map_err(ApiError::User)?;
     let period = manual_period(range, &app.now())?;
-    let card = report::build(app, &period, &content, lang)?;
-    Ok(Response::Preview {
-        text: card.to_text(),
-        embed: Some((&card).into()),
-    })
+    let cards = report::build(app, &period, &content, lang)?;
+    Ok(preview_response(&cards))
 }
 
 /// `language` 為 `Some` 時所有頻道都用該語言，否則各頻道用自己設定的語言。
@@ -162,11 +172,8 @@ pub fn preview_schedule(app: &App, s: &Schedule, lang: Language) -> ApiResult {
     s.kind.validate().map_err(ApiError::User)?;
     s.content.validate().map_err(ApiError::User)?;
     let period = schedule_period(app, s)?;
-    let card = report::build(app, &period, &s.content, lang)?;
-    Ok(Response::Preview {
-        text: card.to_text(),
-        embed: Some((&card).into()),
-    })
+    let cards = report::build(app, &period, &s.content, lang)?;
+    Ok(preview_response(&cards))
 }
 
 /// 立即發送排程最近一期的報告；各頻道用自己的語言，不更新排程的執行紀錄。

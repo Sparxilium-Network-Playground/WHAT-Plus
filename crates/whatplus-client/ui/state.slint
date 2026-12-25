@@ -35,14 +35,13 @@ export global StatusBar {
     in-out property <string> connected-as;
 }
 
-// 報告預覽畫成 Discord 訊息的樣子。valid 為 false（舊版伺服器）時改顯示純文字。
+// 報告預覽畫成 Discord 訊息的樣子。清單是空的（很舊的伺服器）時改顯示純文字。
 export struct EmbedField {
     name: string,
     value: styled-text,
 }
 
 export struct Embed {
-    valid: bool,
     title: string,
     description: styled-text,
     has-description: bool,
@@ -83,6 +82,8 @@ export struct Content {
     model-mode: int,
     model-top: int,
     model-min-cost: string,
+    // 放寬上限：最多 256 個，放不下時分成多則訊息
+    model-expand: bool,
 }
 
 export struct KeyValueRow {
@@ -138,7 +139,7 @@ export global PushData {
     // 已按下發送，等待再按一次確認；設定一有變更就取消。
     in-out property <bool> armed;
     in property <string> preview;
-    in property <Embed> embed;
+    in property <[Embed]> embeds;
     in property <bool> preview-loading;
     in property <string> preview-error;
     // 開啟頁面
@@ -199,7 +200,7 @@ export global ScheduleData {
     // 預覽與試發（用表單目前的設定，不必先儲存）。
     in-out property <int> preview-language-index: 0;
     in property <string> preview;
-    in property <Embed> embed;
+    in property <[Embed]> embeds;
     in property <bool> preview-loading;
     in property <string> preview-error;
     callback run-now();

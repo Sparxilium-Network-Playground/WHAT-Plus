@@ -33,8 +33,8 @@ pub fn update_preview(ctx: &Ctx, ui: &AppWindow) {
             let d = ui.global::<ScheduleData>();
             d.set_preview_loading(false);
             match result {
-                Ok((embed, text)) => {
-                    d.set_embed(embed);
+                Ok((embeds, text)) => {
+                    d.set_embeds(embeds);
                     d.set_preview(text.into());
                     d.set_preview_error("".into());
                 }

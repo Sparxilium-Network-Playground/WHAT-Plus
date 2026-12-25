@@ -1,6 +1,6 @@
 # 開發說明
 
-> 最後修改：2026-12-25 ｜ 基於 commit：`ec01061`
+> 最後修改：2026-12-25 ｜ 基於 commit：`5e1b774`
 
 使用者文件：[INSTALL.md](INSTALL.md)（安裝、更新、常見問題）、[CLIENT-GUIDE.md](CLIENT-GUIDE.md)、[SERVER-TUI.md](SERVER-TUI.md)、[AGENT-TUI.md](AGENT-TUI.md)、[REMOTE-AGENT.md](REMOTE-AGENT.md)。
 
@@ -54,7 +54,7 @@ whatplus-client ──Status/Schedules/...─────┘  ▲
 | `auth` | 公鑰＋白名單快照，依 revision 重新載入 |
 | `ssh/` | `mod.rs`：自己 accept TCP，**握手前**檢查白名單與「至少一把 admin」（`Gate`）；`handler.rs`：russh Handler（`Entry::WebSocket` 只接受 agent 金鑰）；`session.rs`：一問一答迴圈；`ws.rs`：可選的 WebSocket 入口（`websocket.port`），通過同一個 `Gate` 後升級 WebSocket，再跑同一套 SSH。TCP 對方在 `websocket.trustedProxies` 內時，個別金鑰的 IP 限制與紀錄改用 `CF-Connecting-IP`／`X-Forwarded-For` 的位址 |
 | `api/` | 請求處理，依角色限制（agent 只能 `Upload` / `UploadState`） |
-| `report/` | `period`（期間與排程時間）、`aggregate`（彙總）、`format`（en / zh-TW 措辭，產生 `Card`）、`card`（報告卡片：標題、說明、欄位、顏色；`fit()` 套用 Discord embed 長度上限，`to_text()` 給客戶端預覽）。報告以一則 embed 發送，Bot 需要 Embed Links 權限 |
+| `report/` | `period`（期間與排程時間）、`aggregate`（彙總）、`format`（en / zh-TW 措辭，產生 `Card`）、`card`（報告卡片：標題、說明、欄位、顏色；`fit()` 套用 Discord embed 長度上限，`pages()` 把放不下的欄位分到多則訊息，`to_text()` 給客戶端預覽）。報告以一則 embed 發送，Bot 需要 Embed Links 權限 |
 | `pricing/` | 伺服器計價。`mod.rs`：目前的價格表（`RwLock<Arc<PricingTable>>`），上傳時 `price_records`；`update` 下載 LiteLLM 價格表（`what_pricing::fetch_update`，存到 `pricing.dir`，預設資料庫旁的 `pricing/`）後換表並 `reprice_all`；啟動時價格表識別字串（`built-in:<版本>:<快照雜湊>`／`downloaded:<時間>`）與 `runtime_status` 不同就重新計價。`auto.rs`：每分鐘檢查每日自動更新（預設關閉；設定儲存前的觸發時間不算） |
 | `delivery`、`scheduler` | 產生並發送報告；排程每 30 秒檢查。手動推送可用 `SendReport.language` 覆蓋各頻道的語言（`None`＝各頻道自己的語言，欄位可省略以相容舊客戶端） |
 | `discord/` | REST（列出 Server／頻道、發 embed 訊息，`allowed_mentions` 為空）；`gateway` 只在第一次啟動時 Identify 一次 |
@@ -124,6 +124,8 @@ src/
 | `GetDiagnostics` | 純文字除錯資料（`api/admin_diagnostics.rs`、`db/diagnostics.rs`）與記憶體裡最近的 log（`logbuf.rs`）。**不放任何祕密**：不讀重啟 token、Discord token 或公鑰內容。客戶端的 `pages/debug_export.rs` 把它和自己的記錄（`debug_log.rs`，只記請求種類與結果）存成一個檔案 |
 | `PreviewReport`、`SendReport` 的 `range` | `ThisYear` 與 `Between { since, until }` 從 0.2.20 開始有。舊版伺服器回 `unsupported request`，客戶端改顯示「請更新伺服器」 |
 | `PreviewSchedule`、`RunSchedule` | 用表單上的排程（可以還沒儲存）產生或發送最近一期的報告，不更新排程的執行紀錄。預覽不需要頻道 |
+| `ReportContent.expand_models` | 放寬「各模型」到 256 個並分成多則訊息，從 0.2.21 開始有。舊版伺服器會忽略它，客戶端看到回應沒有 `embeds` 就提示更新伺服器 |
+| `Response::Preview.embeds` | 會送出的每一則訊息，第一則與 `embed` 相同。從 0.2.21 開始有 |
 | `Response::Preview.embed` | 與送到 Discord 的 embed 相同。客戶端用 `StyledText` 畫出 Discord 樣式（`widgets/discord_embed.slint`、`src/embed.rs`）；舊版伺服器沒有這個欄位時改顯示純文字 |
 | `Schedule.last_result` | 最近一次執行的結果。`last_run_at` 在「等待第一次發送」（`RUN_WAITING`）與「錯過」（`RUN_MISSED`）時也會更新，所以要看 `last_result` 才知道有沒有送出 |
 | `Analyze { query, filter }` | 分析面板的資料，見下方 |

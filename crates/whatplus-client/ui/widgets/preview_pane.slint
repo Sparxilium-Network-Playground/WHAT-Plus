@@ -10,7 +10,8 @@ import { GroupLabel } from "report_options.slint";
 export component PreviewPane inherits VerticalLayout {
     in property <string> title;
     in property <string> text;
-    in property <Embed> embed;
+    // 每則訊息一個
+    in property <[Embed]> embeds;
     in property <bool> loading;
     in property <string> error;
     // 發送語言已經指定時不需要選
@@ -44,6 +45,7 @@ export component PreviewPane inherits VerticalLayout {
         VerticalLayout {
             alignment: start;
             padding-right: 12px;
+            spacing: 8px;
             if root.error != "": Panel {
                 border-color: Theme.danger;
                 VerticalLayout {
@@ -56,12 +58,15 @@ export component PreviewPane inherits VerticalLayout {
             if root.error == "" && root.text == "": Hint {
                 text: root.loading ? @tr("Loading…") : "";
             }
-            if root.error == "" && root.text != "" && root.embed.valid: DiscordMessage {
+            if root.error == "" && root.embeds.length > 1: Hint {
+                text: @tr("Too long for one message; sent as {} messages.", root.embeds.length);
+            }
+            for embed in root.error == "" && root.text != "" ? root.embeds : []: DiscordMessage {
                 opacity: root.loading ? 0.6 : 1;
-                embed: root.embed;
+                embed: embed;
             }
             // 舊版伺服器只有純文字。
-            if root.error == "" && root.text != "" && !root.embed.valid: Panel {
+            if root.error == "" && root.text != "" && root.embeds.length == 0: Panel {
                 VerticalLayout {
                     padding: 12px;
                     TextInput {

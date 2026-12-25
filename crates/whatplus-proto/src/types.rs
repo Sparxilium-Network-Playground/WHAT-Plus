@@ -160,6 +160,10 @@ pub struct ReportContent {
     /// 「各模型」列出哪些模型（2026-12-03 加入；舊的設定沒有這欄，用預設值）。
     #[serde(default)]
     pub models: ModelListing,
+    /// 放寬「各模型」的數量上限到 [`ModelListing::MAX_EXPANDED`]，放不下時分成多則訊息
+    /// （0.2.21 加入；較舊的伺服器會忽略）。
+    #[serde(default)]
+    pub expand_models: bool,
     /// 總計旁顯示與上一期的差距（2026-12-03 加入；舊的設定沒有這欄，預設開啟）。
     #[serde(default = "default_true")]
     pub compare: bool,
@@ -174,7 +178,7 @@ fn default_true() -> bool {
 
 impl ReportContent {
     pub fn validate(&self) -> Result<(), String> {
-        self.models.validate()?;
+        self.models.validate(self.expand_models)?;
         self.filter.validate()
     }
 }
@@ -183,7 +187,7 @@ impl ReportContent {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "value", rename_all = "snake_case")]
 pub enum ModelListing {
-    /// 全部列出（超過 Discord 欄位長度時，最後幾個仍會併入「其他」）。
+    /// 全部列出（沒有放寬上限時，超過 Discord 欄位長度的最後幾個仍會併入「其他」）。
     All,
     /// 只列出費用最高的幾個。
     Top(u32),
@@ -199,16 +203,22 @@ impl Default for ModelListing {
 
 impl ModelListing {
     pub const MAX_TOP: u32 = 50;
+    /// 放寬上限時，任何列出方式最多列出的模型數。
+    pub const MAX_EXPANDED: u32 = 256;
     pub const MAX_MIN_COST: f64 = 1_000_000.0;
 
-    pub fn validate(&self) -> Result<(), String> {
+    pub fn validate(&self, expanded: bool) -> Result<(), String> {
+        let max_top = if expanded {
+            Self::MAX_EXPANDED
+        } else {
+            Self::MAX_TOP
+        };
         match *self {
             ModelListing::All => Ok(()),
-            ModelListing::Top(n) if (1..=Self::MAX_TOP).contains(&n) => Ok(()),
-            ModelListing::Top(_) => Err(format!(
-                "number of models must be between 1 and {}",
-                Self::MAX_TOP
-            )),
+            ModelListing::Top(n) if (1..=max_top).contains(&n) => Ok(()),
+            ModelListing::Top(_) => {
+                Err(format!("number of models must be between 1 and {max_top}"))
+            }
             ModelListing::MinCost(c) if c.is_finite() && c > 0.0 && c <= Self::MAX_MIN_COST => {
                 Ok(())
             }
@@ -230,6 +240,7 @@ impl Default for ReportContent {
             top_projects: false,
             tokens: true,
             models: ModelListing::default(),
+            expand_models: false,
             compare: true,
             filter: what_query::AnalysisFilter::default(),
         }
@@ -457,6 +468,21 @@ pub struct EmbedField {
 #[cfg(test)]
 mod compat_tests {
     use super::*;
+
+    /// 舊的排程設定沒有 `expand_models`；勾選後數量上限從 50 放寬到 256。
+    #[test]
+    fn expanded_models_limit() {
+        let mut json = serde_json::to_value(ReportContent::default()).unwrap();
+        json.as_object_mut().unwrap().remove("expand_models");
+        let mut content: ReportContent = serde_json::from_value(json).unwrap();
+        assert!(!content.expand_models);
+        content.models = ModelListing::Top(256);
+        assert!(content.validate().is_err());
+        content.expand_models = true;
+        assert!(content.validate().is_ok());
+        content.models = ModelListing::Top(257);
+        assert!(content.validate().is_err());
+    }
 
     /// 舊版伺服器的 `KeyInfo`／`ServerStatus` 沒有新欄位，新版客戶端仍能讀取。
     #[test]

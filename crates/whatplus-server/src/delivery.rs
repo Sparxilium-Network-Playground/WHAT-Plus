@@ -17,7 +17,7 @@ pub async fn send_report(
     destinations: &[Destination],
     language: Option<Language>,
 ) -> Result<Vec<String>> {
-    let mut cards: HashMap<Language, Card> = HashMap::new();
+    let mut cards: HashMap<Language, Vec<Card>> = HashMap::new();
     let mut results = Vec::new();
     for dest in destinations {
         if !dest.enabled {
@@ -25,7 +25,7 @@ pub async fn send_report(
             continue;
         }
         let lang = language.unwrap_or(dest.language);
-        let card = match cards.get(&lang) {
+        let report = match cards.get(&lang) {
             Some(c) => c.clone(),
             None => {
                 let t = report::build(app, period, content, lang)?;
@@ -33,7 +33,7 @@ pub async fn send_report(
                 t
             }
         };
-        results.push(app.discord.deliver(dest, &card).await);
+        results.push(app.discord.deliver(dest, &report).await);
     }
     let summary = results.join("; ");
     let _ = app

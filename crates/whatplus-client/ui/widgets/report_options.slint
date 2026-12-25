@@ -2,7 +2,7 @@
 // 使用者改了任何設定都會呼叫 edited，由 Rust 端更新摘要文字與預覽。
 import { Theme } from "../theme.slint";
 import { CheckItem, Content } from "../state.slint";
-import { Button, ComboBox, LineEdit, SpinBox } from "controls.slint";
+import { Button, CheckBox, ComboBox, LineEdit, SpinBox } from "controls.slint";
 import { CheckGrid, Chip, Switch } from "choices.slint";
 import { Hint, Panel } from "common.slint";
 
@@ -21,10 +21,12 @@ export component ContentOptions inherits VerticalLayout {
     property <int> model-mode: root.content.model-mode;
     property <int> model-top: root.content.model-top;
     property <string> model-min-cost: root.content.model-min-cost;
+    property <bool> model-expand: root.content.model-expand;
     changed content => {
         root.model-mode = root.content.model-mode;
         root.model-top = root.content.model-top;
         root.model-min-cost = root.content.model-min-cost;
+        root.model-expand = root.content.model-expand;
     }
     spacing: 6px;
     HorizontalLayout {
@@ -106,7 +108,7 @@ export component ContentOptions inherits VerticalLayout {
         }
         if root.model-mode == 0: SpinBox {
             minimum: 1;
-            maximum: 50;
+            maximum: root.model-expand ? 256 : 50;
             value <=> root.model-top;
             edited(v) => { root.content.model-top = v; root.edited(); }
         }
@@ -121,6 +123,21 @@ export component ContentOptions inherits VerticalLayout {
             text <=> root.model-min-cost;
             edited(v) => { root.content.model-min-cost = v; root.edited(); }
         }
+    }
+    if root.content.by-model: CheckBox {
+        text: @tr("Raise the limit (up to 256 models)");
+        checked <=> root.model-expand;
+        toggled => {
+            root.content.model-expand = root.model-expand;
+            if !root.model-expand && root.model-top > 50 {
+                root.model-top = 50;
+                root.content.model-top = 50;
+            }
+            root.edited();
+        }
+    }
+    if root.content.by-model && root.model-expand: Hint {
+        text: @tr("Long reports are sent as several messages.");
     }
     if root.content.by-model && root.model-mode != 1: Hint {
         text: @tr("Others are grouped as \"Other\".");

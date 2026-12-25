@@ -105,9 +105,23 @@ impl Rest {
         Ok(out)
     }
 
+    /// 依序發送，順序與頁碼一致；中途失敗時說明已經送出幾則。
+    pub fn send_cards(&self, channel_id: &str, cards: &[Card]) -> Result<()> {
+        for (sent, card) in cards.iter().enumerate() {
+            self.send_card(channel_id, card).map_err(|e| {
+                if sent == 0 {
+                    e
+                } else {
+                    anyhow!("sent only {sent} of {} messages: {e:#}", cards.len())
+                }
+            })?;
+        }
+        Ok(())
+    }
+
     /// 把卡片發成一則 embed 訊息；`allowed_mentions` 為空，任何內容都不會觸發提及。
     /// 遇到 429 會等待後重試一次。Bot 在頻道需要 Embed Links 權限，否則 Discord 不顯示卡片。
-    pub fn send_card(&self, channel_id: &str, card: &Card) -> Result<()> {
+    fn send_card(&self, channel_id: &str, card: &Card) -> Result<()> {
         if !valid_snowflake(channel_id) {
             bail!("invalid channel id");
         }
@@ -149,7 +163,7 @@ impl Rest {
     }
 }
 
-/// Discord embed 物件。長度已由 [`Card::fit`] 限制。
+/// Discord embed 物件。長度已由 [`Card::fit`] 或 [`Card::pages`] 限制。
 fn embed(card: &Card) -> serde_json::Value {
     let fields: Vec<serde_json::Value> = card
         .fields
