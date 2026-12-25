@@ -86,7 +86,7 @@ ui/
 lang/zh_TW/LC_MESSAGES/whatplus-client.po
 src/
   main.rs              啟動
-  backend.rs           背景 tokio runtime、SSH 連線（閒置斷線時自動重連一次）
+  backend.rs           背景 tokio runtime、SSH 連線（閒置斷線時自動重連一次）；`main` 結束前必須呼叫 `shutdown`，否則執行緒區域變數裡的參考會讓程序在 Windows 上關不掉
   ctx.rs               各頁共用狀態；`Ctx::call` 送請求並把結果帶回 UI 執行緒
   settings.rs          client.json（%APPDATA%\WHATPlus\config；WHATPLUS_CLIENT_CONFIG 可覆寫，測試用）
   convert.rs           協定型別 ↔ Slint 結構

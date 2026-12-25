@@ -12,5 +12,5 @@
 | `decisions/server-data-location.md` | 伺服器設定在 /etc/whatplus、資料在 /srv/whatplus-server；搬移舊安裝與 tunnel token 改用檔案 | deploy, srv, etc, setup, migration, token |
 | `verification/pricing-and-initial.md` | 初版與伺服器計價的實測結果、仍未驗證的項目 | test, docker, pricing, verification |
 | `verification/remote-agents-and-status.md` | WebSocket 入口、唯讀狀態、token 檢查、記憶體的驗證結果 | test, websocket, status, memory, verification |
-| `verification/client-ui.md` | 0.2.16～0.2.18 新介面的截圖與操作驗證、未確認項目 | test, ui, screenshot, schedule, verification |
+| `verification/client-ui.md` | 0.2.16～0.2.19 新介面的截圖與操作驗證、未確認項目 | test, ui, screenshot, schedule, verification |
 | `verification/server-data-location.md` | 伺服器資料位置與搬移的測試結果、未確認項目 | test, setup, docker, migration, verification |

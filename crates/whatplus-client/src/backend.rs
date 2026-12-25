@@ -2,6 +2,7 @@
 
 use std::future::Future;
 use std::sync::Arc;
+use std::time::Duration;
 
 use tokio::sync::Mutex;
 use whatplus_proto::{Request, Response, Role};
@@ -13,7 +14,8 @@ struct Session {
 }
 
 pub struct Backend {
-    rt: tokio::runtime::Runtime,
+    /// 關閉後是 `None`，見 [`Backend::shutdown`]。
+    rt: std::sync::Mutex<Option<tokio::runtime::Runtime>>,
     session: Arc<Mutex<Option<Session>>>,
 }
 
@@ -27,12 +29,34 @@ pub struct Connected {
 impl Backend {
     pub fn new() -> anyhow::Result<Self> {
         Ok(Self {
-            rt: tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(2)
-                .enable_all()
-                .build()?,
+            rt: std::sync::Mutex::new(Some(
+                tokio::runtime::Builder::new_multi_thread()
+                    .worker_threads(2)
+                    .enable_all()
+                    .build()?,
+            )),
             session: Arc::new(Mutex::new(None)),
         })
+    }
+
+    /// 中斷連線並結束背景執行緒，最多等約兩秒。視窗關閉後、`main` 結束前必須呼叫。
+    ///
+    /// 執行緒區域變數（例如預覽的計時器）也持有 `Backend`，在 Windows 上它們到程序結束的最後階段
+    /// 才釋放。那時背景執行緒已被系統強制結束，釋放 runtime 會永遠等待，程序就關不掉。
+    pub fn shutdown(&self) {
+        let rt = self.rt.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(rt) = rt {
+            let disconnect = self.disconnect();
+            let _ = rt
+                .block_on(async { tokio::time::timeout(Duration::from_secs(1), disconnect).await });
+            let handle = rt.handle().clone();
+            rt.shutdown_timeout(Duration::from_secs(1));
+            // 逾時（例如正在重連的請求占著連線）時連線還在；釋放它需要 runtime 的環境。
+            let _guard = handle.enter();
+            if let Ok(mut session) = self.session.try_lock() {
+                session.take();
+            }
+        }
     }
 
     /// 在背景執行 `fut`，完成後在 UI 執行緒呼叫 `done`。
@@ -42,10 +66,12 @@ impl Backend {
         F: Future<Output = T> + Send + 'static,
         D: FnOnce(T) + Send + 'static,
     {
-        self.rt.spawn(async move {
-            let value = fut.await;
-            let _ = slint::invoke_from_event_loop(move || done(value));
-        });
+        if let Some(rt) = &*self.rt.lock().unwrap_or_else(|e| e.into_inner()) {
+            rt.spawn(async move {
+                let value = fut.await;
+                let _ = slint::invoke_from_event_loop(move || done(value));
+            });
+        }
     }
 
     /// 建立連線（取代舊連線）。
@@ -110,5 +136,21 @@ impl Backend {
                 Err(e) => Err(e.to_string()),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shutdown_ends_the_runtime_while_others_still_hold_the_backend() {
+        let backend = Arc::new(Backend::new().unwrap());
+        let held = backend.clone();
+        backend.shutdown();
+        assert!(held.rt.lock().unwrap().is_none());
+        // 關閉後交辦的工作直接忽略；再關一次也沒有作用。
+        held.spawn(async { panic!("must not run") }, |()| {});
+        held.shutdown();
     }
 }

@@ -43,12 +43,14 @@ fn main() -> Result<(), slint::PlatformError> {
     let ctx = ctx::Ctx {
         cache: Default::default(),
         ui: ui.as_weak(),
-        backend,
+        backend: backend.clone(),
         settings,
         store,
     };
     window::init(&ui);
     pages::init(&ctx, &ui);
     analysis::init(&ctx, &ui);
-    ui.run()
+    let result = ui.run();
+    backend.shutdown();
+    result
 }
