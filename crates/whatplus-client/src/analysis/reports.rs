@@ -28,9 +28,9 @@ pub fn grain(index: i32) -> Grain {
 
 /// 各粒度可選的範圍（英文、中文、範圍）。
 pub fn range_options(g: Grain) -> Vec<(&'static str, &'static str, RangePreset)> {
+    let today = jiff::Zoned::now().date();
     match g {
         Grain::Hourly => {
-            let today = jiff::Zoned::now().date();
             let yesterday = today.yesterday().unwrap_or(today);
             vec![
                 ("Today", "今天", RangePreset::LastDays(1)),
@@ -53,6 +53,7 @@ pub fn range_options(g: Grain) -> Vec<(&'static str, &'static str, RangePreset)>
             ("Last month", "上個月", RangePreset::LastMonth),
             ("Last 60 days", "最近 60 天", RangePreset::LastDays(60)),
             ("Last 90 days", "最近 90 天", RangePreset::LastDays(90)),
+            ("This year", "今年", RangePreset::this_year(today)),
             ("All time", "全部", RangePreset::All),
         ],
         Grain::Period(Granularity::Weekly) => vec![
@@ -60,12 +61,14 @@ pub fn range_options(g: Grain) -> Vec<(&'static str, &'static str, RangePreset)>
             ("Last 12 weeks", "最近 12 週", RangePreset::LastDays(84)),
             ("Last 26 weeks", "最近 26 週", RangePreset::LastDays(182)),
             ("Last 52 weeks", "最近 52 週", RangePreset::LastDays(364)),
+            ("This year", "今年", RangePreset::this_year(today)),
             ("All time", "全部", RangePreset::All),
         ],
         Grain::Period(Granularity::Monthly) => vec![
             ("Last 3 months", "最近 3 個月", RangePreset::LastMonths(3)),
             ("Last 6 months", "最近 6 個月", RangePreset::LastMonths(6)),
             ("Last 12 months", "最近 12 個月", RangePreset::LastMonths(12)),
+            ("This year", "今年", RangePreset::this_year(today)),
             ("All time", "全部", RangePreset::All),
         ],
     }

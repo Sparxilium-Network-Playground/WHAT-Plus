@@ -11,6 +11,7 @@ import { ProjectsPage, SessionsPage } from "pages/groups.slint";
 import { BlocksPage } from "pages/blocks.slint";
 import { ConnectionPage } from "pages/connection.slint";
 import { StatusPage } from "pages/status.slint";
+import { NotConnectedPage } from "pages/not_connected.slint";
 import { PushPage } from "pages/push.slint";
 import { SchedulesPage } from "pages/schedules.slint";
 import { DestinationsPage } from "pages/destinations.slint";
@@ -100,10 +101,11 @@ export component AppWindow inherits Window {
                 if Nav.page == Page.blocks: BlocksPage { max-width: 100000px; }
                 if Nav.page == Page.connection: ConnectionPage { }
                 if Nav.page == Page.status: StatusPage { }
-                if Nav.page == Page.push: PushPage { }
-                if Nav.page == Page.schedules: SchedulesPage { }
-                if Nav.page == Page.destinations: DestinationsPage { }
-                if Nav.page == Page.pricing: PricingPage { }
+                if Nav.panel == 1 && Nav.page != Page.preferences && !StatusBar.connected: NotConnectedPage { }
+                if Nav.page == Page.push && StatusBar.connected: PushPage { }
+                if Nav.page == Page.schedules && StatusBar.connected: SchedulesPage { }
+                if Nav.page == Page.destinations && StatusBar.connected: DestinationsPage { }
+                if Nav.page == Page.pricing && StatusBar.connected: PricingPage { }
                 if Nav.page == Page.machines: MachinesPage { }
                 if Nav.page == Page.preferences: PreferencesPage { }
             }

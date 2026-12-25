@@ -81,6 +81,14 @@ impl RangePreset {
         }
     }
 
+    /// 今年 1 月 1 日到今天。用日期區間表示，舊版伺服器也看得懂。
+    pub fn this_year(today: Date) -> Self {
+        RangePreset::Between {
+            since: today.first_of_year(),
+            until: today,
+        }
+    }
+
     /// 範圍的天數（含頭尾）；不限起點時為 `None`。
     pub fn days(self, today: Date) -> Option<i64> {
         match self.bounds(today) {
@@ -94,6 +102,18 @@ impl RangePreset {
 mod tests {
     use super::*;
     use jiff::civil::date;
+
+    #[test]
+    fn this_year_starts_on_january_first() {
+        assert_eq!(
+            RangePreset::this_year(date(2026, 11, 12)).bounds(date(2026, 11, 12)),
+            (Some(date(2026, 1, 1)), Some(date(2026, 11, 12)))
+        );
+        assert_eq!(
+            RangePreset::this_year(date(2028, 12, 31)).days(date(2028, 12, 31)),
+            Some(366)
+        );
+    }
 
     #[test]
     fn range_bounds() {

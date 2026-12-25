@@ -1,4 +1,4 @@
-// 自訂標題列（視窗沒有系統外框）：側邊欄開關、分析／管理面板切換、拖曳區、連線狀態、縮小／放大／關閉。
+// 自訂標題列（視窗沒有系統外框）：側邊欄開關、分析／報告／管理面板切換、拖曳區、連線狀態、縮小／放大／關閉。
 import { Theme } from "../theme.slint";
 import { Nav, StatusBar } from "../state.slint";
 import { Icon, Icons } from "icons.slint";
@@ -140,10 +140,16 @@ export component TitleBar inherits Rectangle {
                     clicked => { Nav.show-panel(0); }
                 }
                 PanelTab {
-                    icon: Icons.sliders;
-                    text: @tr("Manage");
+                    icon: Icons.report;
+                    text: @tr("Reports");
                     checked: Nav.panel == 1;
                     clicked => { Nav.show-panel(1); }
+                }
+                PanelTab {
+                    icon: Icons.sliders;
+                    text: @tr("Manage");
+                    checked: Nav.panel == 2;
+                    clicked => { Nav.show-panel(2); }
                 }
             }
         }

@@ -114,7 +114,7 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
                 if let Some(ui) = ctx2.ui.upgrade() {
                     ui.global::<StatusBar>().set_connected(false);
                     let nav = ui.global::<Nav>();
-                    nav.set_panel(1);
+                    nav.set_panel(2);
                     nav.set_page(Page::Connection);
                 }
                 ctx2.clear_message("disconnected");

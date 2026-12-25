@@ -1,4 +1,4 @@
-// 總覽的範圍列：快速選擇（7／14／30／90 天、本月、上個月、自訂），選自訂時顯示起訖日期按鈕。
+// 總覽的範圍列：快速選擇（7／14／30／90 天、本月、上個月、今年、自訂），選自訂時顯示起訖日期按鈕。
 import { Button, DatePickerPopup, Date } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Analysis, OverviewData } from "../analysis_state.slint";
@@ -35,29 +35,38 @@ component DateButton inherits Rectangle {
     }
 }
 
-export component RangeBar inherits HorizontalLayout {
-    property <bool> custom: OverviewData.range-index == OverviewData.range-options.length - 1;
+component CustomDates inherits HorizontalLayout {
     spacing: 8px;
     alignment: start;
-
-    Segmented {
-        options: OverviewData.range-options;
-        current-index <=> OverviewData.range-index;
-        selected => { Analysis.load(); }
-    }
-    if root.custom: DateButton {
+    DateButton {
         title: @tr("Start date");
         date <=> OverviewData.custom-since;
         changed => { Analysis.load(); }
     }
-    if root.custom: Text {
+    Text {
         text: "→";
         color: Theme.text-muted;
         vertical-alignment: center;
     }
-    if root.custom: DateButton {
+    DateButton {
         title: @tr("End date");
         date <=> OverviewData.custom-until;
         changed => { Analysis.load(); }
     }
+}
+
+export component RangeBar inherits VerticalLayout {
+    property <bool> custom: OverviewData.range-index == OverviewData.range-options.length - 1;
+    spacing: 8px;
+
+    HorizontalLayout {
+        alignment: start;
+        Segmented {
+            options: OverviewData.range-options;
+            current-index <=> OverviewData.range-index;
+            selected => { Analysis.load(); }
+        }
+    }
+    // 日期放在下一列：英文介面在最小視窗時，同一列放不下。
+    if root.custom: CustomDates { }
 }

@@ -1,0 +1,24 @@
+// 還沒連上伺服器時，代替「報告」面板的頁面：說明原因並可前往連線。
+import { Theme } from "../theme.slint";
+import { Nav, Page } from "../state.slint";
+import { Button } from "../widgets/controls.slint";
+
+export component NotConnectedPage inherits VerticalLayout {
+    alignment: center;
+    spacing: 12px;
+    Text {
+        horizontal-alignment: center;
+        text: @tr("Connect to a server in Manage › Connection first.");
+        color: Theme.text-muted;
+    }
+    HorizontalLayout {
+        alignment: center;
+        Button {
+            text: @tr("Connection");
+            clicked => {
+                Nav.show-panel(2);
+                Nav.page = Page.connection;
+            }
+        }
+    }
+}
