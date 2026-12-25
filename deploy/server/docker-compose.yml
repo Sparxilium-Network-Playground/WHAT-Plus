@@ -17,7 +17,7 @@
 services:
   server:
     container_name: whatplus-server
-    image: whatplus-server:0.2.19
+    image: whatplus-server:0.2.20
     build:
       context: ../..
       target: server
