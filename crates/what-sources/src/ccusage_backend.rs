@@ -591,10 +591,7 @@ mod tests {
 
     #[test]
     fn project_name_handles_both_separators() {
-        assert_eq!(
-            project_name_from_path(r"C:\code\SmartPluginAssistant"),
-            "SmartPluginAssistant"
-        );
+        assert_eq!(project_name_from_path(r"C:\code\Demo"), "Demo");
         assert_eq!(project_name_from_path("/home/a/proj/"), "proj");
     }
 
