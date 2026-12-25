@@ -35,7 +35,12 @@ impl Period {
     /// 給人看的期間，例如 `2026-11-12`、`2026-11-06 – 2026-11-12`、`2026-10`。
     pub fn label(&self) -> String {
         let first = self.start.date();
-        let last = self.end.date().yesterday().unwrap_or(first).max(first);
+        // `end` 不含在內：剛好是午夜時最後一天是前一天，否則就是當天。
+        let last = self
+            .end
+            .checked_sub(1.nanosecond())
+            .map_or(first, |t| t.date())
+            .max(first);
         if first == last {
             return first.to_string();
         }
@@ -234,6 +239,7 @@ mod tests {
         assert_eq!(p.label(), "2026-09");
         let p = prev(ManualRange::Last7Days);
         assert_eq!(p.start.date().to_string(), "2026-10-31");
+        assert_eq!(p.label(), "2026-10-31 – 2026-11-06");
         assert_eq!(p.end.to_string(), "2026-11-06T10:00:00+08:00[Asia/Taipei]");
         // 本月到現在 vs 上個月同一天同一時間為止。
         let p = prev(ManualRange::ThisMonth);
