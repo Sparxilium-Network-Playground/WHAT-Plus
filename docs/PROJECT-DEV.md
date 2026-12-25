@@ -1,6 +1,6 @@
 # 開發說明
 
-> 最後修改：2026-12-25 ｜ 基於 commit：`0e5056c`
+> 最後修改：2026-12-25 ｜ 基於 commit：`8018e16`
 
 使用者文件：[INSTALL.md](INSTALL.md)（安裝、更新、常見問題）、[CLIENT-GUIDE.md](CLIENT-GUIDE.md)、[SERVER-TUI.md](SERVER-TUI.md)、[AGENT-TUI.md](AGENT-TUI.md)、[REMOTE-AGENT.md](REMOTE-AGENT.md)。
 
@@ -31,7 +31,7 @@ whatplus-agent ─────────────────────�
                                            │ SQLite、排程、報告
 whatplus-client ──Status/Schedules/...─────┘  ▲
   (Slint, Windows)                            │ 同一個資料庫
-                              whatplus-server admin (TUI, docker compose exec)
+                              whatplus-server admin (TUI, docker exec)
 ```
 
 | Crate | 職責 |
@@ -81,7 +81,7 @@ ui/
   state.slint          前後端介面：每頁一個 global；Nav 有目前的面板（分析／報告／管理）與側邊欄開關
   analysis_state.slint 分析面板的 global（篩選、總覽、報表、專案／Session、計費區塊）
   theme.slint          色彩與尺寸：兩種風格（極簡線條／圓潤柔和）× 深淺色，顏色用 `c(極簡深, 極簡淺, 圓潤深, 圓潤淺)` 選取
-  widgets/             common（PageFrame、FormRow、ListRow）、controls（自製的 Button、LineEdit、CheckBox、ComboBox、SpinBox、TimeField）、choices（Chip、ChoiceGrid、CheckGrid、Switch、TabBar、ConfirmSend）、icons、report_options（立即發送與排程共用的報告內容、範圍、頻道、底部動作列）、preview_pane、sidebar、title_bar（WindowCtl）、analysis（統計卡、頁首篩選、目前區塊卡片）、bar_chart、pie_chart（環圈圖：每塊的 SVG path 由 `src/analysis/share.rs` 算好，Slint 用 `Path` 疊起來）、range_bar（總覽的範圍快速選擇與自訂日期，用 std-widgets 的 `DatePickerPopup`）、confirm_dialog、discord_embed
+  widgets/             小元件：common（PageFrame、FormRow、ListRow）、controls（自製的 Button、LineEdit、CheckBox、ComboBox、SpinBox、TimeField）、choices（Chip、ChoiceGrid、CheckGrid、Switch、TabBar、ConfirmSend）、icons、report_options（立即發送與排程共用的報告內容、範圍、頻道、底部動作列）、preview_pane、sidebar、title_bar（WindowCtl）、analysis（統計卡、頁首篩選、目前區塊卡片）、bar_chart、pie_chart（環圈圖：每塊的 SVG path 由 `src/analysis/share.rs` 算好，Slint 用 `Path` 疊起來）、range_bar（總覽的範圍快速選擇與自訂日期，用 std-widgets 的 `DatePickerPopup`）、price_list（模型價格搜尋）、confirm_dialog、discord_embed
   pages/               每頁一個檔案
 lang/zh_TW/LC_MESSAGES/whatplus-client.po
 src/

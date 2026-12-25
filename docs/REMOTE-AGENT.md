@@ -1,6 +1,6 @@
 # 外網的來源端：經由 Cloudflare Tunnel 上傳
 
-> 最後修改：2026-12-25 ｜ 基於 commit：`0e5056c`
+> 最後修改：2026-12-25 ｜ 基於 commit：`8018e16`
 
 > 需要 0.2.10 以上的伺服器與來源端。
 
@@ -92,16 +92,16 @@ Action 選成 Allow 時，Cloudflare 會要求瀏覽器登入，來源端會顯�
  Server:       wss://whatplus.example.com/ (WebSocket, Cloudflare Access token set)
 ```
 
-用指令設定（例如寫在腳本裡）：
+用指令設定（例如寫在腳本裡），在 `deploy/agent/` 依序執行：
 
 ```
-whatplus-agent setup server whatplus.example.com
-whatplus-agent setup access <Client ID>      ← 接著從標準輸入給一行 Client Secret
-whatplus-agent setup probe
-whatplus-agent setup trust <指紋>
+docker compose run --rm -T agent setup server whatplus.example.com
+docker compose run --rm -T agent setup access <Client ID>
+docker compose run --rm -T agent setup probe
+docker compose run --rm -T agent setup trust <指紋>
 ```
 
-Client Secret 從標準輸入讀，不放在命令列，避免留在 shell 歷史與 process 列表。`setup access` 不給 Client ID 就會清除 token，回到直接連線。
+`setup access` 從標準輸入讀一行 Client Secret，不放在命令列，避免留在 shell 歷史與 process 列表。`setup access` 不給 Client ID 就會清除 token，回到直接連線。
 
 要改回區網直接連線：**Server address** 的 Host 填區網位址，Client ID 留空。
 

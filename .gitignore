@@ -13,3 +13,5 @@ deploy/agent/empty/
 # agent files (local only, never tracked)
 /CLAUDE.md
 .claude/
+.cowork-internal/
+.reference-only/

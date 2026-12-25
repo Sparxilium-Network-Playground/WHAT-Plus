@@ -1,6 +1,6 @@
 # 安裝與更新
 
-> 最後修改：2026-12-25 ｜ 基於 commit：`0e5056c`
+> 最後修改：2026-12-25 ｜ 基於 commit：`8018e16`
 
 這份文件帶你從零開始裝好 WHAT Plus：一台**伺服器**、每台要統計的電腦各一個**來源端**，以及一台 Windows 電腦上的**管理客戶端**。伺服器與來源端都有設定精靈，照著回答問題就能完成。
 
@@ -212,7 +212,7 @@ git pull && ./setup.sh upgrade
 ## 常見問題
 
 **價格表更新失敗**
-伺服器要能用 HTTPS 連到 `raw.githubusercontent.com`。在伺服器主機上執行 `curl -sI https://raw.githubusercontent.com`，有回應就代表網路可以連到（有防火牆或 Proxy 只限制容器時另外確認）。失敗的原因顯示在客戶端**價格表**頁的「結果」。更新失敗時伺服器繼續使用原本的價格表，報告不受影響。
+伺服器要能用 HTTPS 連到 `raw.githubusercontent.com`。失敗的原因顯示在客戶端**價格表**頁的「結果」；伺服器會繼續使用原本的價格表，報告不受影響。
 
 **客戶端或來源端連不上（`the server closed the connection`、connection reset）**
 你的 IP 不在伺服器的白名單內，或伺服器還沒有 admin 金鑰。到[伺服器設定畫面](SERVER-TUI.md)的 **System status** 看 `Last refused` 顯示的位址，確認後加入 **Network allowlist**。用 Docker Desktop 時請看[上面的說明](#用-docker-desktop-架伺服器)。
