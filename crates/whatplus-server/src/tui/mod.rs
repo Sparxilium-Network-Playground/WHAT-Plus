@@ -101,7 +101,7 @@ fn main_menu(term: &mut Term, ctx: &Ctx) -> Result<()> {
 fn restart(term: &mut Term, ctx: &Ctx) -> Result<()> {
     let text = "The service process will exit and Docker will start it again (about 10-20 s).\n\
                 Settings in the database are kept. Changes to config.conf, the image or\n\
-                docker-compose.yml are NOT applied by this; use docker compose up -d instead.";
+                docker-compose.yml are NOT applied by this; run the setup script (Upgrade) instead.";
     if term.confirm("Restart service", text)? {
         ctx.store.request_restart()?;
         term.message(

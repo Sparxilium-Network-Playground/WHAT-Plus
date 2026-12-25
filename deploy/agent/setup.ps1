@@ -170,7 +170,7 @@ Write-Host ""
 Write-Host "      $publicKey"
 Write-Host ""
 Write-Host '  Either: Windows client -> "Machines" page -> paste it -> Add.'
-Write-Host "  Or:     copy keys\whatplus_agent_ed25519.pub to the server's deploy/server/keys/ and use"
+Write-Host "  Or:     copy keys\whatplus_agent_ed25519.pub to the keys/ folder in the server's data folder and use"
 Write-Host '          the server admin TUI -> Import keys -> role "agent".'
 Read-Host "  Press Enter when it is registered..." | Out-Null
 

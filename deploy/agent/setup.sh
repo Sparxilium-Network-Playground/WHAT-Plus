@@ -208,7 +208,7 @@ cat <<EOF
       $public_key
 
   Either: Windows client -> "Machines" page -> paste it -> Add.
-  Or:     copy keys/whatplus_agent_ed25519.pub to the server's deploy/server/keys/ and use
+  Or:     copy keys/whatplus_agent_ed25519.pub to the keys/ folder in the server's data folder and use
           the server admin TUI -> Import keys -> role "agent".
 EOF
 read -rp "  Press Enter when it is registered... " _

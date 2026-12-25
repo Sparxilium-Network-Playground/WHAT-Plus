@@ -8,6 +8,7 @@ deploy/*/secrets/
 deploy/*/keys/
 deploy/agent/.env
 deploy/server/.env
+deploy/server/old-data-*/
 deploy/agent/empty/
 # agent files (local only, never tracked)
 /CLAUDE.md

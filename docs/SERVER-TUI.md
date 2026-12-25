@@ -1,6 +1,6 @@
 # 伺服器設定畫面使用說明
 
-> 最後修改：2026-11-29 ｜ 基於 commit：`c3b3836`
+> 最後修改：2026-12-25 ｜ 基於 commit：`0e5056c`
 
 伺服器上的文字設定畫面，用來管理**誰可以連線**：已註冊的金鑰、從檔案匯入金鑰、IP 白名單，以及查看系統狀態。介面是英文的，這份說明逐一解釋每個畫面。
 
@@ -8,17 +8,13 @@
 
 ## 開啟設定畫面
 
-SSH 登入伺服器，在 `deploy/server/` 目錄執行：
+SSH 登入伺服器，在任何目錄執行（Windows 不用 `sudo`）：
 
 ```bash
-docker compose exec server whatplus-server admin
+sudo docker exec -it whatplus-server whatplus-server admin
 ```
 
-服務沒有在執行時（例如還沒啟動過），改用：
-
-```bash
-docker compose run --rm server admin
-```
+服務沒有在執行時，先用[設定精靈](INSTALL.md#3-安裝伺服器)啟動它。
 
 設定一儲存就寫進資料庫，正在執行的服務約 5 秒內自動套用，**不需要重新啟動**。
 
@@ -103,7 +99,7 @@ admin 金鑰**只能**在這個畫面或設定精靈新增，管理客戶端不�
 
 從目錄中的公鑰檔加入金鑰。
 
-1. **Directory**：要掃描的目錄，預設是 `/keys`，也就是伺服器 `deploy/server/keys/` 資料夾。直接按 Enter。
+1. **Directory**：要掃描的目錄，預設是 `/keys`，也就是伺服器資料資料夾的 `keys/`（Linux 預設 `/srv/whatplus-server/keys/`）。直接按 Enter。
 2. 畫面會列出目錄中所有 `*.pub` 與 `authorized_keys*` 檔案裡的**每一把**公鑰。一個檔案有多行時逐行列出：
 
    ```
@@ -122,7 +118,7 @@ admin 金鑰**只能**在這個畫面或設定精靈新增，管理客戶端不�
 4. 選擇角色：`agent`（來源端）或 `admin`（管理客戶端）。同一次勾選的金鑰都會是這個角色；要加入不同角色，就分兩次匯入。
 5. 逐把輸入名稱，預設是公鑰的註解。
 
-公鑰檔可以用 `scp` 複製到伺服器的 `deploy/server/keys/`。來源端的金鑰也可以直接在管理客戶端的**來源機器**頁貼上，不必經過這裡。
+公鑰檔可以用 `scp` 複製到伺服器的這個資料夾。來源端的金鑰也可以直接在管理客戶端的**來源機器**頁貼上，不必經過這裡。
 
 ## Network allowlist：IP 白名單
 
@@ -165,4 +161,4 @@ admin 金鑰**只能**在這個畫面或設定精靈新增，管理客戶端不�
 
 - 容器重啟時，**這個設定畫面也會一起關閉**（它在同一個容器裡執行），等一下再重新開啟，到 **System status** 看 `Service started` 是否更新。
 - 在這個畫面改的設定約 5 秒內就生效，**不需要重啟**。重啟適合用在 Discord 連線異常、更換了 `secrets/discord-token` 之後。
-- 重啟**不會**套用新版程式、`docker-compose.yml` 或 `config/config.conf` 的變更，這些請重新執行設定精靈（選 **1) Upgrade**）。
+- 重啟**不會**套用新版程式、`docker-compose.yml` 或 `config.conf` 的變更，這些請重新執行設定精靈（選 **1) Upgrade**）。

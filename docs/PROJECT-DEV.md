@@ -1,6 +1,6 @@
 # 開發說明
 
-> 最後修改：2026-12-25 ｜ 基於 commit：`25dc72c`
+> 最後修改：2026-12-25 ｜ 基於 commit：`0e5056c`
 
 使用者文件：[INSTALL.md](INSTALL.md)（安裝、更新、常見問題）、[CLIENT-GUIDE.md](CLIENT-GUIDE.md)、[SERVER-TUI.md](SERVER-TUI.md)、[AGENT-TUI.md](AGENT-TUI.md)、[REMOTE-AGENT.md](REMOTE-AGENT.md)。
 
@@ -78,7 +78,7 @@ whatplus-client ──Status/Schedules/...─────┘  ▲
 ```
 ui/
   app.slint            主視窗：自訂標題列＋側邊導覽（依面板）＋頁面；視窗沒有系統外框（no-frame），邊緣有調整大小的細條
-  state.slint          前後端介面：每頁一個 global；Nav 有目前的面板（分析／管理）與側邊欄開關
+  state.slint          前後端介面：每頁一個 global；Nav 有目前的面板（分析／報告／管理）與側邊欄開關
   analysis_state.slint 分析面板的 global（篩選、總覽、報表、專案／Session、計費區塊）
   theme.slint          色彩與尺寸：兩種風格（極簡線條／圓潤柔和）× 深淺色，顏色用 `c(極簡深, 極簡淺, 圓潤深, 圓潤淺)` 選取
   widgets/             common（PageFrame、FormRow、ListRow）、controls（自製的 Button、LineEdit、CheckBox、ComboBox、SpinBox、TimeField）、choices（Chip、ChoiceGrid、CheckGrid、Switch、TabBar、ConfirmSend）、icons、report_options（立即發送與排程共用的報告內容、範圍、頻道、底部動作列）、preview_pane、sidebar、title_bar（WindowCtl）、analysis（統計卡、頁首篩選、目前區塊卡片）、bar_chart、pie_chart（環圈圖：每塊的 SVG path 由 `src/analysis/share.rs` 算好，Slint 用 `Path` 疊起來）、range_bar（總覽的範圍快速選擇與自訂日期，用 std-widgets 的 `DatePickerPopup`）、confirm_dialog、discord_embed
@@ -175,7 +175,11 @@ src/
 - 編號步驟、每步說明值從哪裡取得、重跑時 Upgrade／Setup 選單、`upgrade` 參數不問問題。
 - 資料庫操作一律透過 `docker compose --progress quiet run --rm -T <service> setup ...` 呼叫程式內的 `setup_cli`，不在腳本裡寫 SQL。
 - `setup.sh` 與 `setup.ps1` 步驟與文字要保持一致；修改時兩個都要改，並更新 [INSTALL.md](INSTALL.md) 的步驟表。
+- 伺服器的部署設定與資料位置（`deploy/server/data-folder.sh`）：
+  - Linux 的部署設定在 `/etc/whatplus/server.env`，資料預設在 `/srv/whatplus-server`；Windows 都在 `deploy\server`（`.env` 的 `WHATPLUS_DATA_HOST=.`）。compose 檔沒有取得 `WHATPLUS_DATA_HOST` 時直接報錯。
+  - 找資料的順序：設定檔、既有容器的 `/data` 掛載、原始碼資料夾、詢問。`upgrade` 找不到時停止，不使用預設值。
+  - 腳本找到資料後以資料資料夾為目前目錄，`compose` 函式固定在原始碼資料夾執行並帶 `--env-file`。
 - `setup.sh` 在 git 中必須是可執行（`git update-index --chmod=+x`）。
-- Cloudflare Tunnel（伺服器第 6 步）：開啟時改 `config.conf` 的 `websocket.*`、白名單加入 `172.30.33.0/24`，並寫 `.env`（`COMPOSE_PATH_SEPARATOR=:`、`COMPOSE_FILE=docker-compose.yml:docker-compose.tunnel.yml`、`CF_TUNNEL_TOKEN`），所以之後所有 `docker compose` 指令都包含 cloudflared；關閉時把 `websocket.*` 註解掉、刪掉 `COMPOSE_*`，`up` 一律帶 `--remove-orphans` 移除 cloudflared。來源端第 3 步的 Client Secret 經由 stdin 交給 `setup access`，不放在命令列。
+- Cloudflare Tunnel（伺服器第 6 步）：開啟時改 `config.conf` 的 `websocket.*`、白名單加入 `172.30.33.0/24`，把 token 存成 `secrets/cf-tunnel-token`（uid 65532，cloudflared 以 `TUNNEL_TOKEN_FILE` 讀取），並在部署設定寫 `COMPOSE_PATH_SEPARATOR=:`、`COMPOSE_FILE=docker-compose.yml:docker-compose.tunnel.yml`，讓 compose 包含 cloudflared；關閉時把 `websocket.*` 註解掉、刪掉 `COMPOSE_*`，`up` 一律帶 `--remove-orphans` 移除 cloudflared。來源端第 3 步的 Client Secret 經由 stdin 交給 `setup access`，不放在命令列。
 - PowerShell 5.1：不要對原生指令用 `2>$null`／`*>`（`$ErrorActionPreference = "Stop"` 時會變成例外），改用 `cmd /c "... >nul 2>&1"`。
 - 測試精靈時可以用管線餵答案，但 `Read-Host -AsSecureString` 不讀管線（先建立 `secrets/discord-token`，回答不替換）。

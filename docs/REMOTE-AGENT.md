@@ -1,6 +1,6 @@
 # 外網的來源端：經由 Cloudflare Tunnel 上傳
 
-> 最後修改：2026-12-25 ｜ 基於 commit：`25dc72c`
+> 最後修改：2026-12-25 ｜ 基於 commit：`0e5056c`
 
 > 需要 0.2.10 以上的伺服器與來源端。
 
@@ -18,11 +18,11 @@
 
 ## 1. 伺服器：開啟 WebSocket 入口
 
-**用設定精靈（建議）**：在 `deploy/server/` 執行 `sudo ./setup.sh`（Windows：`.\setup.ps1`），選 **2) Setup**，在第 6 步 **Agents outside your network** 回答 `y` 並貼上 Tunnel token（取得方式見第 2 節的步驟 1、2）。精靈會完成本節與 `.env` 的設定，之後的 `docker compose` 指令會自動一起啟動 cloudflared；接著只要做第 2 節的步驟 3 和第 3 節。
+**用設定精靈（建議）**：在 `deploy/server/` 執行 `sudo ./setup.sh`（Windows：`.\setup.ps1`），選 **2) Setup**，在第 6 步 **Agents outside your network** 回答 `y` 並貼上 Tunnel token（取得方式見第 2 節的步驟 1、2）。精靈會完成本節的設定並啟動 cloudflared；接著只要做第 2 節的步驟 3 和第 3 節。
 
 **手動設定**：
 
-在 `deploy/server/config/config.conf` 加上：
+以下的「資料資料夾」在 Linux 預設是 `/srv/whatplus-server`，Windows 是 `deploy\server`。在資料資料夾的 `config/config.conf` 加上：
 
 ```
 websocket.port=33446
@@ -32,14 +32,14 @@ websocket.trustedProxies=172.30.33.0/24
 - `websocket.port`：WebSocket 入口的 port（容器內）。**不要**在 `docker-compose.yml` 把它開到主機上，只給 cloudflared 連。
 - `websocket.trustedProxies`：從這些位址來的連線，才採信 Cloudflare 帶來的原始 IP（`CF-Connecting-IP`）。`172.30.33.0/24` 是 `docker-compose.tunnel.yml` 為 cloudflared 建立的網路。
 
-再到伺服器 Admin TUI 的 **Network allowlist**（或 `docker compose run --rm server setup allow 172.30.33.0/24`）加入 `172.30.33.0/24`。IP 白名單檢查的是直接連進來的位址，經由 tunnel 時就是 cloudflared 容器。
+再到伺服器 Admin TUI 的 **Network allowlist**（或 `sudo docker exec whatplus-server whatplus-server setup allow 172.30.33.0/24`）加入 `172.30.33.0/24`。IP 白名單檢查的是直接連進來的位址，經由 tunnel 時就是 cloudflared 容器。
 
 ## 2. Cloudflare：建立 Tunnel
 
 1. Cloudflare 控制台 → **Zero Trust** → **Networks** → **Tunnels** → **Create a tunnel**，類型選 **Cloudflared**。
-2. 安裝方式選 Docker，複製畫面上 `--token` 後面那串 token（`eyJ` 開頭）。用精靈時貼給精靈；手動設定時存到 `deploy/server/.env`（不會進 git）：
-   ```
-   CF_TUNNEL_TOKEN=eyJh...
+2. 安裝方式選 Docker，複製畫面上 `--token` 後面那串 token（`eyJ` 開頭）。用精靈時貼給精靈；手動設定時存成資料資料夾的 `secrets/cf-tunnel-token`，內容只有這串 token。Linux 上這個檔案要屬於 cloudflared 容器的帳號：
+   ```bash
+   sudo chown 65532:65532 /srv/whatplus-server/secrets/cf-tunnel-token && sudo chmod 400 /srv/whatplus-server/secrets/cf-tunnel-token
    ```
 3. **Public hostname**（新增主機名稱的畫面）：
    | 欄位 | 填什麼 |
@@ -53,12 +53,12 @@ websocket.trustedProxies=172.30.33.0/24
    - 要用 `http://`：HTTPS 在 Cloudflare 端就結束了，入口只收一般 HTTP（內容仍有 SSH 加密）。不要選 `https://` 或 `tcp://`。
    - `server` 是 compose 裡伺服器容器的名稱，cloudflared 在同一個 Docker 網路裡用名稱就能連到。不要填 `localhost`，那會指向 cloudflared 容器自己。
    - 在 `config.conf` 改過 `websocket.port` 時，`33446` 要跟著改。
-4. 手動設定時，在 `deploy/server/.env` 再加兩行，讓 `docker compose` 自動一起使用 tunnel 設定檔（精靈會自動寫入）：
+4. 手動設定時，在 `/etc/whatplus/server.env`（Windows：`deploy\server\.env`）加兩行，讓 cloudflared 一起啟動（精靈會自動寫入）：
    ```
    COMPOSE_PATH_SEPARATOR=:
    COMPOSE_FILE=docker-compose.yml:docker-compose.tunnel.yml
    ```
-   然後 `docker compose up -d --force-recreate`。
+   然後執行 `sudo ./setup.sh upgrade`（Windows：`.\setup.ps1 upgrade`）。
 
 ## 3. Cloudflare：用 Access 保護
 

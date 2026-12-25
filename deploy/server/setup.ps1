@@ -1,9 +1,10 @@
 # Interactive setup for the WHAT Plus server on Windows (Docker Desktop, Linux containers).
-# Same steps as setup.sh:
+# Same steps as setup.sh, but settings and data stay in this directory:
 #   config\config.conf   created from config.conf.example, upgraded to the current config.version
-#   secrets\discord-token
+#   secrets\discord-token, secrets\cf-tunnel-token
+#   .env                 where the data folder is (this directory), Cloudflare Tunnel on/off
 #   the admin key (from keys\*.pub) and the IP allowlist, stored in the database
-#   optionally a Cloudflare Tunnel for agents outside the network (.env, docker-compose.tunnel.yml)
+#   optionally a Cloudflare Tunnel for agents outside the network (docker-compose.tunnel.yml)
 #   builds and starts the service and shows the server fingerprint
 #
 # Usage, in this directory:
@@ -21,6 +22,7 @@ $ConfigVersion = 1   # matches config::CONFIG_VERSION in the server
 $Config = "config\config.conf"
 $Example = "config\config.conf.example"
 $Token = "secrets\discord-token"
+$TunnelToken = "secrets\cf-tunnel-token"
 if ($Mode -notin @("", "upgrade")) { Write-Host "Usage: .\setup.ps1 [upgrade]"; exit 2 }
 
 function Bold($m) { Write-Host ""; Write-Host $m -ForegroundColor White }
@@ -79,7 +81,29 @@ function EnvValue($key) {
     $line = Get-Content ".env" | Where-Object { $_ -like "$key=*" } | Select-Object -First 1
     if ($line) { return $line.Substring($key.Length + 1) } else { return "" }
 }
+# SaveEnv TUNNEL: writes .env; TUNNEL = $true makes docker compose include the tunnel file
+function SaveEnv($tunnel) {
+    $text = "WHATPLUS_DATA_HOST=.`n"
+    if ($tunnel) { $text += "COMPOSE_PATH_SEPARATOR=:`nCOMPOSE_FILE=docker-compose.yml:docker-compose.tunnel.yml`n" }
+    Write-Utf8NoBom ".env" $text
+}
 function TunnelOn { (EnvValue "COMPOSE_FILE") -like "*docker-compose.tunnel.yml*" }
+# Older versions kept the tunnel token in .env and had no WHATPLUS_DATA_HOST.
+$oldToken = EnvValue "CF_TUNNEL_TOKEN"
+if ($oldToken -or (EnvValue "WHATPLUS_DATA_HOST") -ne ".") {
+    $useTunnel = TunnelOn
+    if ($oldToken -and -not (Test-Path $TunnelToken)) {
+        Write-Utf8NoBom $TunnelToken $oldToken
+        Ok "Moved the tunnel token from .env to $TunnelToken"
+    }
+    SaveEnv $useTunnel
+    if ($oldToken -and $useTunnel) {
+        # reading the token from a file needs a recent cloudflared
+        docker compose pull -q cloudflared
+        if ($LASTEXITCODE -ne 0) { Warn "Could not update the cloudflared image; the tunnel needs version 2025.4.0 or newer." }
+    }
+}
+$oldToken = $null
 # SetConf KEY VALUE: sets KEY in config.conf (uncommenting an example line if there is one)
 function SetConf($key, $value) {
     $text = (Get-Content $Config -Raw) -replace "`r`n", "`n"
@@ -105,7 +129,7 @@ function CheckTunnel {
     Warn "cloudflared has not connected to Cloudflare yet. Its last log lines:"
     docker compose logs --no-log-prefix --tail=8 cloudflared 2>&1 | ForEach-Object { "      $_" }
     Write-Host "  `"Unauthorized`" or `"invalid token`" means the token is wrong: run setup again, step 6, and"
-    Write-Host "  replace it. Full log:  cd `"$PWD`"; docker compose logs --tail=40 cloudflared"
+    Write-Host "  replace it. Full log:  docker logs --tail=40 whatplus-cloudflared"
 }
 
 function Installed { (Test-Path $Token) -and ((Get-Item $Token).Length -gt 0) -and (Test-Path "data\whatplus.db") }
@@ -321,32 +345,33 @@ if ($Mode -eq "setup") {
             Srv allow $TunnelNet | Out-Null
             if ($LASTEXITCODE -eq 0) { Ok "Allowed $TunnelNet (the cloudflared container)" }
         }
-        $tunnelToken = EnvValue "CF_TUNNEL_TOKEN"
-        if ($tunnelToken -and -not (AskYes "A tunnel token is already saved. Replace it?" "N")) {
+        if ((Test-Path $TunnelToken) -and ((Get-Item $TunnelToken).Length -gt 0) -and -not (AskYes "A tunnel token is already saved. Replace it?" "N")) {
             Ok "Keeping the existing tunnel token"
         } else {
             Write-Host "  Where to get it: Cloudflare dashboard -> Zero Trust -> Networks -> Tunnels -> Create a tunnel"
             Write-Host "  -> Cloudflared -> Docker. Copy the long value after --token (it starts with eyJ)."
             while ($true) {
-                $tunnelToken = ReadSecret "  Tunnel token (hidden)"
+                $plainTunnel = ReadSecret "  Tunnel token (hidden)"
                 # The whole "docker run ... --token eyJ..." command pasted: keep only the token.
-                if ($tunnelToken -match '\s') {
-                    $word = $tunnelToken -split '\s+' | Where-Object { $_.StartsWith("eyJ") } | Select-Object -First 1
-                    if ($word) { $tunnelToken = $word }
+                if ($plainTunnel -match '\s') {
+                    $word = $plainTunnel -split '\s+' | Where-Object { $_.StartsWith("eyJ") } | Select-Object -First 1
+                    if ($word) { $plainTunnel = $word }
                 }
-                if (-not $tunnelToken) { Warn "The token is required." }
-                elseif ($tunnelToken -notmatch '^[A-Za-z0-9_=.+/-]+$') { Warn "That does not look like a tunnel token (one long word, no spaces)." }
-                elseif ($tunnelToken.EndsWith(".access")) { Warn "That is an Access service token Client ID (it goes on agent computers), not the tunnel token." }
-                elseif ($tunnelToken -match '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$') { Warn "That is the tunnel ID, not the token. Copy the long value after --token." }
-                elseif (-not $tunnelToken.StartsWith("eyJ")) {
-                    Warn "Tunnel tokens start with eyJ; this one does not ($($tunnelToken.Length) characters)."
+                if (-not $plainTunnel) { Warn "The token is required." }
+                elseif ($plainTunnel -notmatch '^[A-Za-z0-9_=.+/-]+$') { Warn "That does not look like a tunnel token (one long word, no spaces)." }
+                elseif ($plainTunnel.EndsWith(".access")) { Warn "That is an Access service token Client ID (it goes on agent computers), not the tunnel token." }
+                elseif ($plainTunnel -match '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$') { Warn "That is the tunnel ID, not the token. Copy the long value after --token." }
+                elseif (-not $plainTunnel.StartsWith("eyJ")) {
+                    Warn "Tunnel tokens start with eyJ; this one does not ($($plainTunnel.Length) characters)."
                     if (AskYes "Use it anyway?" "N") { break }
                 }
                 else { break }
             }
+            Write-Utf8NoBom $TunnelToken $plainTunnel
+            $plainTunnel = $null
+            Ok "Saved $TunnelToken"
         }
-        Write-Utf8NoBom ".env" "COMPOSE_PATH_SEPARATOR=:`nCOMPOSE_FILE=docker-compose.yml:docker-compose.tunnel.yml`nCF_TUNNEL_TOKEN=$tunnelToken`n"
-        $tunnelToken = $null
+        SaveEnv $true
         Ok "Saved .env (docker compose now also starts cloudflared)"
         Write-Host ""
         Write-Host "  In Cloudflare (details in docs/REMOTE-AGENT.md):"
@@ -360,10 +385,7 @@ if ($Mode -eq "setup") {
     } elseif ((TunnelOn) -or (Select-String -Path $Config -Pattern '^websocket\.' -Quiet)) {
         $text = ((Get-Content $Config -Raw) -replace "`r`n", "`n") -replace '(?m)^websocket\.', '#websocket.'
         Write-Utf8NoBom $Config $text
-        if (Test-Path ".env") {
-            $kept = @(Get-Content ".env" | Where-Object { $_ -notmatch '^(COMPOSE_FILE|COMPOSE_PATH_SEPARATOR)=' })
-            Write-Utf8NoBom ".env" (($kept -join "`n") + "`n")
-        }
+        SaveEnv $false
         Ok "Turned off: the WebSocket entry is disabled and cloudflared will be removed"
     } else { Ok "Not used" }
 }
@@ -402,7 +424,7 @@ for ($i = 0; $i -lt 30; $i++) {
         Write-Host "      compare the fingerprint above, then add Discord channels and schedules."
         Write-Host "    - Each computer to track: run deploy\agent\setup.ps1 (Windows) or setup.sh (Linux)."
         Write-Host "      Outside this network: use the Cloudflare Tunnel hostname (docs/REMOTE-AGENT.md)."
-        Write-Host "    - Settings on this server later:  docker compose exec server whatplus-server admin"
+        Write-Host "    - Settings on this server later:  docker exec -it whatplus-server whatplus-server admin"
         exit 0
     }
     Write-Host -NoNewline "."

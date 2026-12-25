@@ -1,12 +1,13 @@
 # Optional: Cloudflare Tunnel for agents outside your network (see docs/REMOTE-AGENT.md).
 # setup.sh / setup.ps1 (step 6) sets everything below up.
 #
-# Needs in this directory:
-#   .env                 COMPOSE_PATH_SEPARATOR=:
-#                        COMPOSE_FILE=docker-compose.yml:docker-compose.tunnel.yml
-#                        CF_TUNNEL_TOKEN=...   (the tunnel token from Cloudflare; not tracked by git)
-#   config/config.conf   websocket.port=33446
-#                        websocket.trustedProxies=172.30.33.0/24
+# Needs in /etc/whatplus/server.env (Windows: .env in this directory):
+#   COMPOSE_PATH_SEPARATOR=:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.tunnel.yml
+# in the data folder:
+#   secrets/cf-tunnel-token   the tunnel token from Cloudflare (Linux: owner 65532, mode 400)
+#   config/config.conf        websocket.port=33446
+#                             websocket.trustedProxies=172.30.33.0/24
 # and 172.30.33.0/24 in the IP allowlist (admin TUI > Network allowlist).
 #
 # In Cloudflare, publish the hostname with service type HTTP and URL server:33446.
@@ -19,10 +20,20 @@ services:
 
   cloudflared:
     # Pin a specific release tag here if you prefer controlled updates.
+    # TUNNEL_TOKEN_FILE needs cloudflared 2025.4.0 or newer.
     image: cloudflare/cloudflared:latest
+    container_name: whatplus-cloudflared
     command: tunnel --no-autoupdate run
     environment:
-      TUNNEL_TOKEN: ${CF_TUNNEL_TOKEN:?set CF_TUNNEL_TOKEN in .env}
+      TUNNEL_TOKEN_FILE: /run/secrets/cf-tunnel-token
+    volumes:
+      # Only this file: the container runs as uid 65532 and gets none of the other secrets.
+      - type: bind
+        source: ${WHATPLUS_DATA_HOST}/secrets/cf-tunnel-token
+        target: /run/secrets/cf-tunnel-token
+        read_only: true
+        bind:
+          create_host_path: false
     networks:
       - tunnel
     depends_on:

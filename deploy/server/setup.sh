@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# Interactive setup for the WHAT Plus server (this deploy directory):
-#   config/config.conf   created from config.conf.example, upgraded to the current config.version
-#   secrets/discord-token
-#   the admin key (from keys/*.pub) and the IP allowlist, stored in the database
-#   ownership and permissions for data/, secrets/ and keys/ (the container runs as uid 10001)
-#   optionally a Cloudflare Tunnel for agents outside the network (.env, docker-compose.tunnel.yml)
-#   builds and starts the service and shows the server fingerprint
+# Interactive setup for the WHAT Plus server. Settings and data are kept outside this source
+# directory, which can be deleted and cloned again:
+#   /etc/whatplus/server.env   where the data folder is, Cloudflare Tunnel on/off (no secrets)
+#   /srv/whatplus-server/      the data folder (the first setup asks for the place):
+#     config/config.conf       created from config.conf.example, upgraded to the current config.version
+#     data/                    database (admin keys, IP allowlist, usage) and SSH host key
+#     keys/                    public keys to register
+#     secrets/                 discord-token, cf-tunnel-token
+# It sets ownership (the container runs as uid 10001), builds and starts the service and shows the
+# server fingerprint. An older installation with its data in this directory can be moved.
 #
 # Usage, in this directory:  sudo ./setup.sh
 #                            sudo ./setup.sh upgrade   (after git pull: no questions)
@@ -16,7 +19,9 @@ set -euo pipefail
 
 SERVICE_UID=10001
 SCRIPT=$(readlink -f "$0")
-cd "$(dirname "$SCRIPT")"
+DEPLOY=$(dirname "$SCRIPT")
+cd "$DEPLOY"
+. ./data-folder.sh
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "setup.sh needs root to set file ownership; re-running with sudo..."
@@ -28,10 +33,11 @@ if [ -t 0 ]; then
 fi
 
 CONFIG=config/config.conf
-CONFIG_EXAMPLE=config/config.conf.example
+CONFIG_EXAMPLE=$DEPLOY/config/config.conf.example
 # config.conf format version this script writes; matches config::CONFIG_VERSION in the server
 CONFIG_VERSION=1
 TOKEN=secrets/discord-token
+TUNNEL_TOKEN=secrets/cf-tunnel-token
 # home of the user who ran sudo: the admin key is looked up in its .ssh/
 USER_HOME=$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)
 MODE=
@@ -64,7 +70,7 @@ read_hidden() {
 
 # srv ARGS...: runs "whatplus-server setup ARGS" in a one-off container (same database)
 srv() {
-  docker compose --progress quiet run --rm -T --no-deps server setup "$@"
+  compose --progress quiet run --rm -T --no-deps server setup "$@"
 }
 
 # status_value KEY: one line of "whatplus-server setup status"
@@ -75,7 +81,10 @@ status_value() {
 command -v docker >/dev/null || fail "Docker is not installed. See https://docs.docker.com/engine/install/"
 docker compose version >/dev/null 2>&1 || fail "The Docker Compose plugin is missing (docker compose)."
 [ -f "$CONFIG_EXAMPLE" ] || fail "$CONFIG_EXAMPLE not found. Run this script from deploy/server of the project."
-mkdir -p data keys secrets
+
+# From here on the current directory is the data folder; compose() runs in this source directory.
+find_data_folder
+enter_data_folder
 
 # ---- config.conf: create it, or upgrade it to CONFIG_VERSION ----------------
 # docker compose creates an empty directory for a bind-mounted file that does not exist yet
@@ -87,8 +96,10 @@ if [ -d "$CONFIG" ]; then
 fi
 if [ ! -f "$CONFIG" ]; then
   install -m 644 "$CONFIG_EXAMPLE" "$CONFIG"
-  ok "Created $CONFIG from $CONFIG_EXAMPLE"
+  ok "Created $DATA/$CONFIG"
 fi
+put_setting WHATPLUS_DATA_HOST "$DATA"
+adopt_old_env
 config_version=$(sed -n 's/^config\.version=//p' "$CONFIG" | tr -d '[:space:]')
 [[ $config_version =~ ^[0-9]+$ ]] || fail "config.version in $CONFIG is '$config_version', not a number."
 if [ "$config_version" -gt "$CONFIG_VERSION" ]; then
@@ -108,9 +119,9 @@ done
 WS_PORT=33446
 # the network docker-compose.tunnel.yml creates for cloudflared
 TUNNEL_NET=172.30.33.0/24
-# tunnel_on -> exit status 0 when .env makes docker compose include the tunnel file
+# tunnel_on -> exit status 0 when the settings make docker compose include the tunnel file
 tunnel_on() {
-  grep -q '^COMPOSE_FILE=.*docker-compose.tunnel.yml' .env 2>/dev/null
+  [[ $(get_setting COMPOSE_FILE) == *docker-compose.tunnel.yml* ]]
 }
 # set_conf KEY VALUE: sets KEY in config.conf (uncommenting an example line if there is one)
 set_conf() {
@@ -125,10 +136,11 @@ fix_permissions() {
   chown -R "$SERVICE_UID:$SERVICE_UID" data secrets
   chmod 700 data secrets
   find secrets -type f -exec chmod 400 {} +
+  # cloudflared runs as its own user and gets only this file
+  [ ! -f "$TUNNEL_TOKEN" ] || chown "$TUNNEL_UID:$TUNNEL_UID" "$TUNNEL_TOKEN"
   chmod 755 keys
   find keys -type f -exec chmod 644 {} +
   chmod 644 "$CONFIG"
-  [ ! -f .env ] || chmod 600 .env
   ok "data/ and secrets/ belong to uid $SERVICE_UID; keys/ is readable"
 }
 
@@ -207,7 +219,7 @@ fi
 # ---- 3. Build ----------------------------------------------------------------
 bold "3/7  Building the image  (the first build takes several minutes)"
 fix_permissions
-docker compose build
+compose build
 ok "Image built"
 fingerprint=$(status_value fingerprint)
 ok "Server fingerprint: $fingerprint"
@@ -385,8 +397,7 @@ if ask_yes "Let agents upload through a Cloudflare Tunnel?" $tunnel_default; the
   else
     srv allow "$TUNNEL_NET" >/dev/null && ok "Allowed $TUNNEL_NET (the cloudflared container)"
   fi
-  tunnel_token=$(sed -n 's/^CF_TUNNEL_TOKEN=//p' .env 2>/dev/null || true)
-  if [ -n "$tunnel_token" ] && ! ask_yes "A tunnel token is already saved. Replace it?" N; then
+  if [ -s "$TUNNEL_TOKEN" ] && ! ask_yes "A tunnel token is already saved. Replace it?" N; then
     ok "Keeping the existing tunnel token"
   else
     cat <<'MSG'
@@ -416,11 +427,13 @@ MSG
         break
       fi
     done
+    save_tunnel_token "$tunnel_token"
+    unset tunnel_token
+    ok "Saved $TUNNEL_TOKEN"
   fi
-  (umask 077 && printf 'COMPOSE_PATH_SEPARATOR=:\nCOMPOSE_FILE=docker-compose.yml:docker-compose.tunnel.yml\nCF_TUNNEL_TOKEN=%s\n' "$tunnel_token" >.env)
-  unset tunnel_token
-  chown "${SUDO_USER:-root}" .env
-  ok "Saved .env (docker compose now also starts cloudflared)"
+  put_setting COMPOSE_PATH_SEPARATOR :
+  put_setting COMPOSE_FILE docker-compose.yml:docker-compose.tunnel.yml
+  ok "Saved $SETTINGS (cloudflared now starts with the server)"
   cat <<MSG
 
   In Cloudflare (details in docs/REMOTE-AGENT.md):
@@ -434,7 +447,8 @@ MSG
 MSG
 elif tunnel_on || grep -q '^websocket\.' "$CONFIG"; then
   sed -i 's/^websocket\./#websocket./' "$CONFIG"
-  [ -f .env ] && sed -i '/^COMPOSE_FILE=/d;/^COMPOSE_PATH_SEPARATOR=/d' .env
+  drop_setting COMPOSE_FILE
+  drop_setting COMPOSE_PATH_SEPARATOR
   ok "Turned off: the WebSocket entry is disabled and cloudflared will be removed"
 else
   ok "Not used"
@@ -447,56 +461,59 @@ if [ "$MODE" = setup ]; then
   fix_permissions
   if ! ask_yes "Start (or restart) the service now?" Y; then
     echo
-    echo "  Start it later with:  docker compose up -d --force-recreate --remove-orphans"
+    echo "  Start it later with:  sudo $SCRIPT upgrade"
     exit 0
   fi
-  docker compose up -d --force-recreate --remove-orphans
+  compose up -d --force-recreate --remove-orphans
 else
   bold "Upgrading"
   fix_permissions
-  docker compose up -d --build --force-recreate --remove-orphans
+  compose up -d --build --force-recreate --remove-orphans
 fi
 
 # check_tunnel: waits up to 30 seconds for cloudflared to connect to Cloudflare
 check_tunnel() {
   local _
   for _ in $(seq 1 15); do
-    if docker compose logs --since 2m cloudflared 2>/dev/null | grep -q 'Registered tunnel connection'; then
+    if compose logs --since 2m cloudflared 2>/dev/null | grep -q 'Registered tunnel connection'; then
       ok "Cloudflare Tunnel connected."
       return 0
     fi
     sleep 2
   done
   warn "cloudflared has not connected to Cloudflare yet. Its last log lines:"
-  docker compose logs --no-log-prefix --tail=8 cloudflared 2>&1 | sed 's/^/      /'
+  compose logs --no-log-prefix --tail=8 cloudflared 2>&1 | sed 's/^/      /'
   cat <<MSG
   "Unauthorized" or "invalid token" means the token is wrong: run setup again, step 6, and
-  replace it. Full log:  cd $PWD && sudo docker compose logs --tail=40 cloudflared
+  replace it. Full log:  sudo docker logs --tail=40 whatplus-cloudflared
 MSG
 }
 
 printf '  Waiting for the SSH service '
 for _ in $(seq 1 30); do
-  if docker compose logs --since 2m server 2>/dev/null | grep -q 'SSH service listening'; then
+  if compose logs --since 2m server 2>/dev/null | grep -q 'SSH service listening'; then
     echo
     ok "The service is running."
     echo
     echo "  Server fingerprint (compare it when the client or an agent connects the first time):"
     echo
     echo "      $(status_value fingerprint)"
-    if docker compose logs --since 2m server 2>/dev/null | grep -q 'Discord rejected'; then
+    if compose logs --since 2m server 2>/dev/null | grep -q 'Discord rejected'; then
       warn "Discord rejected the bot token. Run sudo ./setup.sh again and replace it."
     fi
-    tunnel_on && check_tunnel
+    if tunnel_on; then check_tunnel; fi
+    retire_old_files
     [ "$MODE" = setup ] || exit 0
     cat <<EOF
+
+  Data folder (back this up): $DATA
 
   Next:
     - Windows client: connect to $(hostname -I 2>/dev/null | awk '{print $1}') port 33445 with the admin key,
       compare the fingerprint above, then add Discord channels and schedules.
     - Each computer to track: run deploy/agent/setup.sh (Linux) or setup.ps1 (Windows).
       Outside this network: use the Cloudflare Tunnel hostname (docs/REMOTE-AGENT.md).
-    - Settings on this server later:  docker compose exec server whatplus-server admin
+    - Settings on this server later:  sudo docker exec -it whatplus-server whatplus-server admin
 EOF
     exit 0
   fi
@@ -505,5 +522,6 @@ EOF
 done
 echo
 warn "The service did not start within 60 seconds. Recent log:"
-docker compose logs --tail=40 server
+compose logs --tail=40 server
+old_files_hint
 exit 1
