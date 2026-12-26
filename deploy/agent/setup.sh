@@ -8,7 +8,7 @@
 #
 # Usage, in this directory, as the user whose usage should be uploaded:
 #   ./setup.sh            (sudo is fine too; the folders of the user who ran sudo are used)
-#   ./setup.sh upgrade    (after git pull: no questions)
+#   ./setup.sh upgrade    (after git pull: no questions, nothing is sent again)
 # Safe to re-run: press Enter to keep existing values.
 set -euo pipefail
 # hidden input turns terminal echo off; turn it back on even after Ctrl+C
@@ -69,8 +69,48 @@ configured() {
   [ -f .env ] && [ -f data/agent.json ] && grep -q '"server_fingerprint": *"SHA256' data/agent.json
 }
 
+# Waits for the upload the agent does when it starts. Fails when it did not succeed.
+wait_upload() {
+  local line
+  printf '  Waiting for the first upload (the first one can take a few minutes) '
+  for _ in $(seq 1 90); do
+    line=$(docker compose logs --since 10m agent 2>/dev/null | grep -E 'upload (finished|failed)' | tail -1 || true)
+    if [ -n "$line" ]; then
+      echo
+      case $line in
+        *finished*) ok "${line#*: }"; return 0 ;;
+        *) warn "${line#*: }"; return 1 ;;
+      esac
+    fi
+    printf '.'
+    sleep 2
+  done
+  echo
+  warn "No upload yet. Check: docker compose logs --tail=40 agent"
+  return 1
+}
+
+ask_resend() {
+  local out
+  echo
+  echo "  Normal uploads only send what is newer than this computer's last record on the server"
+  echo "  (minus 24 hours). If you added a tool later, its older records need a full re-send."
+  echo "  The server ignores duplicates, so totals are not counted twice."
+  ask_yes "Send all records of this computer again?" N || return 0
+  echo "  Sending all records (this can take a few minutes)"
+  if out=$(docker compose exec -T agent whatplus-agent setup resend </dev/null); then
+    ok "Sent $(value sent "$out") records (the server has $(value server_records "$out") from this computer)"
+  else
+    warn "Could not send them; see the message above. Try again later in the admin TUI: Re-send all records."
+  fi
+}
+
+EXISTING=  # already set up before this run
+ASK=       # started without "upgrade", so questions are fine
 if configured; then
+  EXISTING=yes
   if [ -z "$MODE" ]; then
+    ASK=yes
     bold "Existing installation found"
     cat <<'EOF'
     1) Upgrade  keep every setting and rebuild/restart the agent (run git pull first)
@@ -96,6 +136,7 @@ if [ "$MODE" = upgrade ]; then
   fix_permissions
   docker compose up -d --build --force-recreate
   ok "The agent was rebuilt and restarted."
+  if [ -n "$ASK" ] && wait_upload; then ask_resend; fi
   exit 0
 fi
 
@@ -276,21 +317,8 @@ fi
 
 fix_permissions
 docker compose up -d --force-recreate
-printf '  Waiting for the first upload (the first one can take a few minutes) '
-for _ in $(seq 1 90); do
-  line=$(docker compose logs --since 10m agent 2>/dev/null | grep -E 'upload (finished|failed)' | tail -1 || true)
-  if [ -n "$line" ]; then
-    echo
-    case $line in
-      *finished*) ok "${line#*: }" ;;
-      *) warn "${line#*: }" ;;
-    esac
-    echo
-    echo "  Settings later:  docker compose exec agent whatplus-agent admin"
-    exit 0
-  fi
-  printf '.'
-  sleep 2
-done
-echo
-warn "No upload yet. Check: docker compose logs --tail=40 agent"
+if wait_upload; then
+  if [ -n "$EXISTING" ]; then ask_resend; fi
+  echo
+  echo "  Settings later:  docker compose exec agent whatplus-agent admin"
+fi

@@ -1,6 +1,6 @@
 # 安裝與更新
 
-> 最後修改：2026-12-25 ｜ 基於 commit：`8018e16`
+> 最後修改：2026-12-27 ｜ 基於 commit：`69a13e1`
 
 這份文件帶你從零開始裝好 WHAT Plus：一台**伺服器**、每台要統計的電腦各一個**來源端**，以及一台 Windows 電腦上的**管理客戶端**。伺服器與來源端都有設定精靈，照著回答問題就能完成。
 
@@ -153,7 +153,7 @@ cargo build --release -p whatplus-client
 | 3. Server address | 伺服器的區網位址，例如 `192.168.1.10`；Client ID 按 Enter 留空；port 按 Enter 使用 `33445`。伺服器和來源端在**同一台** Docker Desktop 上時填 `host.docker.internal`。不在區網時填 Cloudflare Tunnel 的主機名稱，再填這台電腦的 Access service token（Client ID 與 Client Secret，secret 輸入時不顯示），見 [REMOTE-AGENT.md](REMOTE-AGENT.md)。已設定過 token 時，Client ID 輸入 `-` 會清除 token，改回區網直接連線 |
 | 4. Key for this computer | 不用輸入。精靈會產生這台電腦專用的金鑰並顯示**公鑰**（`ssh-ed25519 ...`）。到管理客戶端的**來源機器**頁，把這一行貼上並新增，完成後回到精靈按 Enter |
 | 5. Verify the server | 精靈顯示伺服器指紋，與步驟 3 記下的**完全相同**才回答 `y`。接著會測試登入，看到 `Logged in as "..."` 就成功了 |
-| 6. Upload interval and start | 上傳間隔（分鐘），按 Enter 使用 10 分鐘。精靈會列出在這台電腦找到的紀錄數，啟動後等待第一次上傳完成 |
+| 6. Upload interval and start | 上傳間隔（分鐘），按 Enter 使用 10 分鐘。精靈會列出在這台電腦找到的紀錄數，啟動後等待第一次上傳完成。重新執行精靈時，最後會問要不要把這台電腦的紀錄全部重送 |
 
 第一次會上傳全部的歷史紀錄，可能需要幾分鐘。看到 `OK  upload finished sent=... server_records=...` 就完成了。
 
@@ -200,6 +200,8 @@ git pull && sudo ./setup.sh
 ```bash
 git pull && ./setup.sh upgrade
 ```
+
+**後來才在這台電腦安裝新的工具**（例如先裝了來源端，之後才安裝 Claude Code）：改為執行 `./setup.sh`（Windows：`.\setup.ps1`），選 **2) Setup**，讓精靈重新尋找用量資料夾。最後問 `Send all records of this computer again?` 時回答 `y`，新工具的舊紀錄才會補上；平常只會上傳伺服器上最新一筆紀錄的前 24 小時之後的用量。選 1) Upgrade 時最後也會問；直接執行 `upgrade` 則不會問，也不會重送。
 
 資料庫會在服務啟動時自動升級，既有資料都會保留。
 

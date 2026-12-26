@@ -12,6 +12,7 @@
 //! - `setup trust <fingerprint>`   → 記住指紋並測試登入
 //! - `setup interval <minutes>`
 //! - `setup sources`               → 每個工具一行：`name  records  dirs  error`
+//! - `setup resend`                → 重送所有紀錄；印出 `sent=`、`server_records=`
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -40,8 +41,9 @@ pub fn run(rt: &Runtime, paths: Paths, args: &[String]) -> ExitCode {
         "trust" => trust(rt, &paths, arg(1)),
         "interval" => interval(&paths, arg(1)).map(|_| 0),
         "sources" => sources().map(|_| 0),
+        "resend" => resend(rt, &paths).map(|_| 0),
         other => Err(anyhow!(
-            "unknown setup command {other:?}; use status, server, access, key, probe, trust, interval or sources"
+            "unknown setup command {other:?}; use status, server, access, key, probe, trust, interval, sources or resend"
         )),
     };
     match result {
@@ -237,6 +239,14 @@ fn interval(paths: &Paths, raw: &str) -> Result<()> {
     cfg.interval_minutes = minutes;
     paths.save_config(&cfg)?;
     println!("interval={minutes}");
+    Ok(())
+}
+
+fn resend(rt: &Runtime, paths: &Paths) -> Result<()> {
+    let cfg = paths.load_config()?;
+    let summary = rt.block_on(upload::run_and_record(paths, &cfg, true))?;
+    println!("sent={}", summary.sent);
+    println!("server_records={}", summary.server_records);
     Ok(())
 }
 

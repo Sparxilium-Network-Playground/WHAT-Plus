@@ -14,7 +14,7 @@ use whatplus_ssh::client::{ConnectOptions, Connection, unexpected};
 use whatplus_ssh::keys::{self, KeyError};
 
 use crate::collect;
-use crate::config::AgentConfig;
+use crate::config::{AgentConfig, Paths};
 
 /// 從伺服器最新一筆往前重送的範圍：涵蓋晚寫入的日誌（例如同步較慢的來源）。
 const OVERLAP: SignedDuration = SignedDuration::from_hours(24);
@@ -23,6 +23,16 @@ const OVERLAP: SignedDuration = SignedDuration::from_hours(24);
 pub struct UploadSummary {
     pub sent: usize,
     pub server_records: u64,
+}
+
+impl std::fmt::Display for UploadSummary {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "OK: sent {} records (server has {})",
+            self.sent, self.server_records
+        )
+    }
 }
 
 pub fn load_key(config: &AgentConfig) -> Result<Arc<whatplus_ssh::PrivateKey>> {
@@ -55,8 +65,35 @@ pub fn options(
     })
 }
 
+/// 上傳一次，並把時間與結果寫進 state（設定畫面的 Last upload）。
+pub async fn run_and_record(
+    paths: &Paths,
+    config: &AgentConfig,
+    full: bool,
+) -> Result<UploadSummary> {
+    let mut state = paths.load_state();
+    state.last_attempt_at = Some(now());
+    let result = run_once(config, full).await;
+    state.last_result = Some(match &result {
+        Ok(s) => {
+            state.last_success_at = state.last_attempt_at.clone();
+            s.to_string()
+        }
+        Err(e) => format!("FAILED: {e:#}"),
+    });
+    if let Err(e) = paths.save_state(&state) {
+        tracing::warn!("{e:#}");
+    }
+    result
+}
+
+fn now() -> String {
+    let t = Timestamp::now();
+    t.round(jiff::Unit::Second).unwrap_or(t).to_string()
+}
+
 /// `full = true` 時忽略伺服器狀態，全部重送。
-pub async fn run_once(config: &AgentConfig, full: bool) -> Result<UploadSummary> {
+async fn run_once(config: &AgentConfig, full: bool) -> Result<UploadSummary> {
     let missing = config.missing();
     if !missing.is_empty() {
         bail!("not configured: {}", missing.join(", "));

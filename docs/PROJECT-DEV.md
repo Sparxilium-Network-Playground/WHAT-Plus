@@ -1,6 +1,6 @@
 # 開發說明
 
-> 最後修改：2026-12-25 ｜ 基於 commit：`5e1b774`
+> 最後修改：2026-12-27 ｜ 基於 commit：`69a13e1`
 
 使用者文件：[INSTALL.md](INSTALL.md)（安裝、更新、常見問題）、[CLIENT-GUIDE.md](CLIENT-GUIDE.md)、[SERVER-TUI.md](SERVER-TUI.md)、[AGENT-TUI.md](AGENT-TUI.md)、[REMOTE-AGENT.md](REMOTE-AGENT.md)。
 
@@ -70,7 +70,7 @@ whatplus-client ──Status/Schedules/...─────┘  ▲
 - `daemon`：每 30 秒讀一次 `agent.json`，間隔到了就上傳。伺服器位址、私鑰、已確認的指紋三者缺一就不連線。
 - `tui/`：Server address、Private key（掃描或產生）、Verify server（TOFU）、Upload interval、Upload now、Re-send all、Show local usage sources。
 - `config`：`agent.json` 以 0600 寫入（含 Access token）。`Host` 是網址或設定了 `access_client_id` 時經由 WebSocket 連線（`AgentConfig::tunnel`）。
-- `setup_cli`：`whatplus-agent setup status|server|access|key|probe|trust|interval|sources`，給設定精靈呼叫。`access <client-id>` 從 stdin 讀 client secret。`trust` 的結束代碼：0 成功、3 金鑰被拒、4 是 admin 金鑰、5 指紋改變。
+- `setup_cli`：`whatplus-agent setup status|server|access|key|probe|trust|interval|sources|resend`，給設定精靈呼叫。`resend` 和 TUI 的 Re-send all records 相同，精靈在來源端啟動並完成第一次上傳後才用 `docker compose exec` 執行。`access <client-id>` 從 stdin 讀 client secret。`trust` 的結束代碼：0 成功、3 金鑰被拒、4 是 admin 金鑰、5 指紋改變。
 - 記憶體：image 設定 `WHAT_SOURCES_SINGLE_THREAD=1`，ccusage 一次只讀一個日誌檔（預設每個 CPU 核心各讀一個）。ccusage 用 `fs::read` 一次讀入整個檔案，所以峰值約等於「最大的單一日誌檔＋100 MB」；compose 的 `mem_limit` 是 2048m。`memory.rs` 在每次上傳後呼叫 `malloc_trim(0)`（只在 Linux glibc），把 glibc 留著的閒置堆積還給系統。判斷實際用量看容器內 `/proc/1/status` 的 `VmRSS`；`docker stats` 含檔案快取。
 
 ### 客戶端（`whatplus-client`）

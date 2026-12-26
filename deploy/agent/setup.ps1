@@ -8,7 +8,7 @@
 #
 # Usage, in this directory:
 #   powershell -ExecutionPolicy Bypass -File .\setup.ps1
-#   powershell -ExecutionPolicy Bypass -File .\setup.ps1 upgrade   (after git pull: no questions)
+#   powershell -ExecutionPolicy Bypass -File .\setup.ps1 upgrade   (after git pull: no questions, nothing is sent again)
 # Safe to re-run: press Enter to keep existing values.
 param([string]$Mode = "")
 $ErrorActionPreference = "Stop"
@@ -37,6 +37,41 @@ cmd /c "docker info >nul 2>&1"
 if ($LASTEXITCODE -ne 0) { Fail "Docker Desktop is not running. Start it and run this script again." }
 foreach ($d in "data", "keys") { New-Item -ItemType Directory -Force $d | Out-Null }
 
+# Waits for the upload the agent does when it starts. Returns whether it succeeded.
+function WaitUpload {
+    Write-Host -NoNewline "  Waiting for the first upload (the first one can take a few minutes) "
+    for ($i = 0; $i -lt 90; $i++) {
+        $line = @(docker compose logs --since 10m agent) | Where-Object { $_ -match 'upload (finished|failed)' } | Select-Object -Last 1
+        if ($line) {
+            Write-Host ""
+            $msg = ($line -split ': ', 2)[-1]
+            if ($line -match 'finished') { Ok $msg; return $true }
+            Warn $msg
+            return $false
+        }
+        Write-Host -NoNewline "."
+        Start-Sleep -Seconds 2
+    }
+    Write-Host ""
+    Warn "No upload yet. Check: docker compose logs --tail=40 agent"
+    return $false
+}
+function AskResend {
+    Write-Host ""
+    Write-Host "  Normal uploads only send what is newer than this computer's last record on the server"
+    Write-Host "  (minus 24 hours). If you added a tool later, its older records need a full re-send."
+    Write-Host "  The server ignores duplicates, so totals are not counted twice."
+    if (-not (AskYes "Send all records of this computer again?" "N")) { return }
+    Write-Host "  Sending all records (this can take a few minutes)"
+    $out = docker compose exec -T agent whatplus-agent setup resend
+    if ($LASTEXITCODE -eq 0) {
+        Ok "Sent $(Value sent $out) records (the server has $(Value server_records $out) from this computer)"
+    } else {
+        Warn "Could not send them; see the message above. Try again later in the admin TUI: Re-send all records."
+    }
+}
+
+$ask = -not $Mode   # started without "upgrade", so questions are fine
 $configured = (Test-Path ".env") -and (Test-Path "data\agent.json") -and
     ((Get-Content "data\agent.json" -Raw) -match '"server_fingerprint":\s*"SHA256')
 if ($configured) {
@@ -58,6 +93,7 @@ if ($Mode -eq "upgrade") {
     docker compose up -d --build --force-recreate
     if ($LASTEXITCODE -ne 0) { Fail "docker compose failed." }
     Ok "The agent was rebuilt and restarted."
+    if ($ask -and (WaitUpload)) { AskResend }
     exit 0
 }
 
@@ -235,19 +271,8 @@ foreach ($line in $found) {
 
 docker compose up -d --force-recreate
 if ($LASTEXITCODE -ne 0) { Fail "docker compose failed." }
-Write-Host -NoNewline "  Waiting for the first upload (the first one can take a few minutes) "
-for ($i = 0; $i -lt 90; $i++) {
-    $line = @(docker compose logs --since 10m agent) | Where-Object { $_ -match 'upload (finished|failed)' } | Select-Object -Last 1
-    if ($line) {
-        Write-Host ""
-        $msg = ($line -split ': ', 2)[-1]
-        if ($line -match 'finished') { Ok $msg } else { Warn $msg }
-        Write-Host ""
-        Write-Host "  Settings later:  docker compose exec agent whatplus-agent admin"
-        exit 0
-    }
-    Write-Host -NoNewline "."
-    Start-Sleep -Seconds 2
+if (WaitUpload) {
+    if ($configured) { AskResend }
+    Write-Host ""
+    Write-Host "  Settings later:  docker compose exec agent whatplus-agent admin"
 }
-Write-Host ""
-Warn "No upload yet. Check: docker compose logs --tail=40 agent"

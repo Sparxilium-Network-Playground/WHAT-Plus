@@ -5,7 +5,7 @@ use whatplus_term::Term;
 
 use super::{Ctx, working};
 use crate::config::{MAX_INTERVAL_MINUTES, MIN_INTERVAL_MINUTES};
-use crate::{collect, daemon, upload};
+use crate::{collect, upload};
 
 pub fn interval(term: &mut Term, ctx: &Ctx) -> Result<()> {
     const TITLE: &str = "Upload interval";
@@ -38,32 +38,20 @@ pub fn upload(term: &mut Term, ctx: &Ctx, full: bool) -> Result<()> {
     if full
         && !term.confirm(
             title,
-            "Send every local record again. The server ignores duplicates, so totals do not change;\nuse this after the server database was reset.",
+            "Send every local record again. The server ignores duplicates, so totals do not change;\nuse this after the server database was reset, or when a tool was added to this computer later.",
         )?
     {
         return Ok(());
     }
     let cfg = ctx.config()?;
     working(term, title, "Reading local usage and uploading")?;
-    let mut state = ctx.paths.load_state();
-    state.last_attempt_at = Some(daemon::now());
-    let text = match ctx.rt.block_on(upload::run_once(&cfg, full)) {
-        Ok(s) => {
-            let msg = format!(
-                "OK: sent {} records (server has {})",
-                s.sent, s.server_records
-            );
-            state.last_success_at = state.last_attempt_at.clone();
-            state.last_result = Some(msg.clone());
-            msg
-        }
-        Err(e) => {
-            let msg = format!("FAILED: {e:#}");
-            state.last_result = Some(msg.clone());
-            msg
-        }
+    let text = match ctx
+        .rt
+        .block_on(upload::run_and_record(&ctx.paths, &cfg, full))
+    {
+        Ok(s) => s.to_string(),
+        Err(e) => format!("FAILED: {e:#}"),
     };
-    ctx.paths.save_state(&state)?;
     term.message(title, &text)
 }
 
