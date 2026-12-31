@@ -2,6 +2,7 @@
 
 mod admin_analysis;
 mod admin_diagnostics;
+mod admin_export;
 mod admin_keys;
 mod admin_pricing;
 mod admin_reports;
@@ -42,6 +43,7 @@ pub fn request_name(req: &Request) -> &'static str {
         Request::SearchPrices { .. } => "search_prices",
         Request::GetDiagnostics => "get_diagnostics",
         Request::Analyze { .. } => "analyze",
+        Request::ExportDetail { .. } => "export_detail",
     }
 }
 
@@ -102,6 +104,11 @@ pub async fn handle(app: &App, who: &Identity, req: Request) -> Response {
         Request::SearchPrices { query } => admin_pricing::search(app, &query),
         Request::GetDiagnostics => admin_diagnostics::get(app),
         Request::Analyze { query, filter } => admin_analysis::analyze(app, query, filter),
+        Request::ExportDetail {
+            range,
+            filter,
+            offset,
+        } => admin_export::detail(app, range, filter, offset),
     };
     result.unwrap_or_else(|e| e.into_response())
 }

@@ -244,6 +244,12 @@ async fn tofu_roles_and_upload() {
     assert_ne!(server_priced.record.cost_usd, 999.0);
     assert!(!server_priced.record.pricing_missing);
     assert!(agent.request(Request::ListKeys).await.is_err());
+    let export = Request::ExportDetail {
+        range: what_query::RangePreset::All,
+        filter: Default::default(),
+        offset: 0,
+    };
+    assert!(agent.request(export).await.is_err());
     agent.close().await;
 
     // admin 看得到 agent，不能停用自己（admin 公鑰）。
@@ -432,6 +438,32 @@ async fn tofu_roles_and_upload() {
             .await
             .is_err()
     );
+
+    // 匯出明細：篩選與 offset 有效，範圍不合理時被拒絕，來源端不能使用。
+    let export = |machines: Vec<String>, range, offset| Request::ExportDetail {
+        range,
+        filter: what_query::AnalysisFilter {
+            sources: vec![],
+            machines,
+        },
+        offset,
+    };
+    let all = what_query::RangePreset::All;
+    let count = |resp: Response| match resp {
+        Response::ExportDetail { rows, total, .. } => {
+            assert!(rows.iter().all(|r| r.machine == "desktop"));
+            (rows.len(), total)
+        }
+        other => panic!("{other:?}"),
+    };
+    let (rows, total) = count(admin.request(export(vec![], all, 0)).await.unwrap());
+    assert!(rows > 0 && rows as u64 == total);
+    let past_end = count(admin.request(export(vec![], all, total)).await.unwrap());
+    assert_eq!(past_end, (0, total));
+    let nobody = export(vec!["nobody".into()], all, 0);
+    assert_eq!(count(admin.request(nobody).await.unwrap()), (0, 0));
+    let zero_days = export(vec![], what_query::RangePreset::LastDays(0), 0);
+    assert!(admin.request(zero_days).await.is_err());
 
     // 搜尋價格表；過長的關鍵字被拒絕。
     let Response::PriceList { models, total } = admin

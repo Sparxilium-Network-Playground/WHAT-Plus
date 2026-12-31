@@ -7,28 +7,17 @@ use whatplus_proto::{Response, Role};
 
 use super::{ApiError, ApiResult};
 use crate::app::App;
+use crate::db::StoredRecord;
 
 /// 範圍的天數或月數上限。
 const MAX_RANGE_COUNT: u32 = 3660;
 
 pub fn analyze(app: &App, query: AnalysisQuery, filter: AnalysisFilter) -> ApiResult {
     validate(&query, &filter)?;
-    let ctx = QueryContext {
-        tz: app.settings.timezone.clone(),
-        week_start: Weekday::Monday,
-        now: Timestamp::now(),
-    };
-    let since = what_query::needed_since(&query, &ctx).unwrap_or(Timestamp::UNIX_EPOCH);
-    // 上限取遠一點：來源端的時鐘可能稍快。
-    let until = ctx
-        .now
-        .checked_add(jiff::SignedDuration::from_hours(24 * 366))
-        .unwrap_or(ctx.now);
-    let records: Vec<_> = app
-        .store
-        .records_between(since, until)?
+    let ctx = context(app);
+    let since = what_query::needed_since(&query, &ctx);
+    let records: Vec<_> = records_since(app, &ctx, since, &filter)?
         .into_iter()
-        .filter(|r| filter.has_machine(&r.agent_name))
         .map(|r| r.record)
         .collect();
     let result = what_query::run(&records, &filter, &ctx, &query);
@@ -44,6 +33,33 @@ pub fn analyze(app: &App, query: AnalysisQuery, filter: AnalysisFilter) -> ApiRe
         timezone: app.settings.timezone_name.clone(),
         machines,
     })
+}
+
+pub fn context(app: &App) -> QueryContext {
+    QueryContext {
+        tz: app.settings.timezone.clone(),
+        week_start: Weekday::Monday,
+        now: Timestamp::now(),
+    }
+}
+
+/// `since` 之後、符合機器篩選的紀錄；`None` 代表全部。
+pub fn records_since(
+    app: &App,
+    ctx: &QueryContext,
+    since: Option<Timestamp>,
+    filter: &AnalysisFilter,
+) -> anyhow::Result<Vec<StoredRecord>> {
+    // 上限取遠一點：來源端的時鐘可能稍快。
+    let until = ctx
+        .now
+        .checked_add(jiff::SignedDuration::from_hours(24 * 366))
+        .unwrap_or(ctx.now);
+    let mut records = app
+        .store
+        .records_between(since.unwrap_or(Timestamp::UNIX_EPOCH), until)?;
+    records.retain(|r| filter.has_machine(&r.agent_name));
+    Ok(records)
 }
 
 fn validate(query: &AnalysisQuery, filter: &AnalysisFilter) -> Result<(), ApiError> {
@@ -77,13 +93,18 @@ fn validate(query: &AnalysisQuery, filter: &AnalysisFilter) -> Result<(), ApiErr
         | AnalysisQuery::Sessions { range } => Some(*range),
         AnalysisQuery::Blocks { .. } => None,
     };
+    range.map_or(Ok(()), validate_range)
+}
+
+pub fn validate_range(range: RangePreset) -> Result<(), ApiError> {
+    let bad = |m: &str| Err(ApiError::User(m.to_string()));
     match range {
-        Some(RangePreset::LastDays(n) | RangePreset::LastMonths(n))
+        RangePreset::LastDays(n) | RangePreset::LastMonths(n)
             if n == 0 || n > MAX_RANGE_COUNT =>
         {
             bad("range must be between 1 and 3660")
         }
-        Some(RangePreset::Between { since, until })
+        RangePreset::Between { since, until }
             if since > until || (until - since).get_days() >= MAX_RANGE_COUNT as i32 =>
         {
             bad("date range must start before it ends and span at most 3660 days")

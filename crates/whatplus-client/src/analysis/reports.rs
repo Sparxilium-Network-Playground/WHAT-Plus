@@ -143,22 +143,6 @@ fn hour_label_long(h: &HourPeriod, vc: &Vc) -> String {
     )
 }
 
-pub fn headers(vc: &Vc) -> Vec<String> {
-    [
-        ("Period", "期間"),
-        ("Models", "模型"),
-        ("Input", "輸入"),
-        ("Output", "輸出"),
-        ("Cache write", "快取寫入"),
-        ("Cache read", "快取讀取"),
-        ("Total tokens", "總 Token"),
-        ("Cost (USD)", "費用（USD）"),
-    ]
-    .iter()
-    .map(|(en, zh)| vc.t(en, zh))
-    .collect()
-}
-
 /// 期間報表與每小時報表共用的一列。
 struct Row<'a> {
     short: String,

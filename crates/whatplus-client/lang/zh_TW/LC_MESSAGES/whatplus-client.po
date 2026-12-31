@@ -620,3 +620,30 @@ msgstr "更新中"
 
 msgid "Last result"
 msgstr "上次結果"
+
+msgid "Export"
+msgstr "匯出"
+
+msgid "Format"
+msgstr "格式"
+
+msgid "Excel workbook"
+msgstr "Excel 總表"
+
+msgid "CSV, all details"
+msgstr "CSV 明細"
+
+msgid "One file with a summary and one sheet for each item below."
+msgstr "一個檔案包含所有內容：第一張是總結，下面勾選的項目各一張工作表。"
+
+msgid "One table with a row for each day, machine, tool, project and model, for other programs."
+msgstr "只有一張表，每天、機器、工具、專案、模型各一列，適合匯入其他程式。"
+
+msgid "Sheets"
+msgstr "工作表"
+
+msgid "Exporting"
+msgstr "匯出中"
+
+msgid "Range"
+msgstr "範圍"

@@ -70,6 +70,7 @@ component AnalysisNav inherits VerticalLayout {
     NavItem { text: @tr("Projects"); icon: Icons.folder; page: Page.projects; enabled: StatusBar.connected; }
     NavItem { text: @tr("Sessions"); icon: Icons.list; page: Page.sessions; enabled: StatusBar.connected; }
     NavItem { text: @tr("Billing blocks"); icon: Icons.blocks; page: Page.blocks; enabled: StatusBar.connected; }
+    NavItem { text: @tr("Export"); icon: Icons.download; page: Page.exports; enabled: StatusBar.connected; }
     if !StatusBar.connected: ConnectHint { }
 }
 

@@ -2,6 +2,7 @@
 //!
 //! 結果型別可序列化，經由協定傳給客戶端。
 
+pub mod detail;
 pub mod range;
 pub mod views;
 
@@ -9,6 +10,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use what_core::{Granularity, GroupSummary, Source, UsageRecord, blocks::DEFAULT_BLOCK_HOURS};
 
+pub use detail::DetailRow;
 pub use range::{QueryContext, RangePreset};
 pub use views::{BlockView, BlocksReport, HourPeriod, HourlyReport, Overview, PeriodReport};
 

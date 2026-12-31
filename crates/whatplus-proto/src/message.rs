@@ -103,6 +103,15 @@ pub enum Request {
         #[serde(default)]
         filter: what_query::AnalysisFilter,
     },
+    /// 匯出用的明細（每天 × 機器 × 工具 × 專案 × 模型；2026-12-31 加入）。
+    /// 一次放不下時，把 `offset` 加上收到的列數再要一次，直到收齊 `total` 列。
+    ExportDetail {
+        range: what_query::RangePreset,
+        #[serde(default)]
+        filter: what_query::AnalysisFilter,
+        #[serde(default)]
+        offset: u64,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -178,6 +187,13 @@ pub enum Response {
         timezone: String,
         /// 所有啟用中的來源機器名稱（篩選用）。
         machines: Vec<String>,
+    },
+    ExportDetail {
+        rows: Vec<what_query::DetailRow>,
+        total: u64,
+        /// 伺服器的時區（IANA 名稱）與當地的今天；日期都以此計算。
+        timezone: String,
+        today: jiff::civil::Date,
     },
 }
 

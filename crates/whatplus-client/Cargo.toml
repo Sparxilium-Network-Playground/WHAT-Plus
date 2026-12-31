@@ -21,9 +21,10 @@ serde.workspace = true
 serde_json.workspace = true
 jiff.workspace = true
 tokio.workspace = true
-slint = { version = "1.18", features = ["unstable-winit-030"] }
+slint = { version = "1.18", features = ["unstable-winit-030", "raw-window-handle-06"] }
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 directories = "6"
+rust_xlsxwriter = "0.107"
 
 [build-dependencies]
 slint-build = "1.18"

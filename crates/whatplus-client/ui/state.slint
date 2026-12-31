@@ -1,7 +1,7 @@
 // 前後端介面：每頁一個 global。Rust 只寫入已格式化好的字串。
 import { Date } from "std-widgets.slint";
 
-export enum Page { overview, reports, projects, sessions, blocks, connection, status, push, schedules, destinations, pricing, machines, preferences }
+export enum Page { overview, reports, projects, sessions, blocks, exports, connection, status, push, schedules, destinations, pricing, machines, preferences }
 
 export global Nav {
     in-out property <Page> page: Page.connection;

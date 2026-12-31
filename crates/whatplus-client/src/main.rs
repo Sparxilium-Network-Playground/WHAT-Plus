@@ -8,6 +8,7 @@ mod convert;
 mod ctx;
 mod debug_log;
 mod embed;
+mod export;
 mod i18n;
 mod pages;
 mod schedule_time;
@@ -50,6 +51,7 @@ fn main() -> Result<(), slint::PlatformError> {
     window::init(&ui);
     pages::init(&ctx, &ui);
     analysis::init(&ctx, &ui);
+    export::init(&ctx, &ui);
     let result = ui.run();
     backend.shutdown();
     result

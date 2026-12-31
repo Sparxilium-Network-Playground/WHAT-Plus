@@ -56,6 +56,11 @@ SOFTWARE.
   WHAT Plus uses Slint under the GPL-3.0; section 13 of the GNU GPL v3 and the GNU AGPL v3
   permits combining the two in one work.
 
+## rust_xlsxwriter
+
+- Source: https://github.com/jmcnamara/rust_xlsxwriter — writes the Excel files exported by the client.
+- License: MIT OR Apache-2.0. WHAT Plus uses it under the MIT License, Copyright (c) John McNamara.
+
 ## SQLite
 
 - Compiled into the binary through the `sqlite` / `sqlite3-src` crates (bundled build),

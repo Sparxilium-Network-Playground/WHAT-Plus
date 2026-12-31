@@ -69,22 +69,6 @@ pub fn active_block(view: &BlockView, source: Source, limit: u64, vc: &Vc) -> Ac
     }
 }
 
-pub fn headers(vc: &Vc) -> Vec<String> {
-    [
-        ("Block start", "區塊開始"),
-        ("Status", "狀態"),
-        ("Active time", "使用時間"),
-        ("Requests", "請求"),
-        ("Total tokens", "總 Token"),
-        ("Cost (USD)", "費用（USD）"),
-        ("Cost / hour", "每小時費用"),
-        ("Models", "模型"),
-    ]
-    .iter()
-    .map(|(en, zh)| vc.t(en, zh))
-    .collect()
-}
-
 pub fn render(ui: &AppWindow, vc: &Vc, report: &BlocksReport, table: &mut SortableTable) {
     let data = ui.global::<BlocksData>();
     let source = report.source;

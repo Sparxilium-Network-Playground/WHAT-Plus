@@ -51,37 +51,6 @@ fn summary_tail(totals: &UsageTotals) -> String {
     )
 }
 
-pub fn project_headers(vc: &Vc) -> Vec<String> {
-    [
-        ("Project", "專案"),
-        ("Sources", "來源"),
-        ("Sessions", "Session"),
-        ("Last activity", "最後活動"),
-        ("Total tokens", "總 Token"),
-        ("Cost (USD)", "費用（USD）"),
-        ("Top model", "主要模型"),
-    ]
-    .iter()
-    .map(|(en, zh)| vc.t(en, zh))
-    .collect()
-}
-
-pub fn session_headers(vc: &Vc) -> Vec<String> {
-    [
-        ("Last activity", "最後活動"),
-        ("Project", "專案"),
-        ("Source", "來源"),
-        ("Duration", "時長"),
-        ("Requests", "請求"),
-        ("Total tokens", "總 Token"),
-        ("Cost (USD)", "費用（USD）"),
-        ("Models", "模型"),
-    ]
-    .iter()
-    .map(|(en, zh)| vc.t(en, zh))
-    .collect()
-}
-
 pub fn render_projects(
     ui: &AppWindow,
     vc: &Vc,

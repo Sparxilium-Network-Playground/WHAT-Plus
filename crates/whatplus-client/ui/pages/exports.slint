@@ -1,0 +1,76 @@
+// 分析 › 匯出：範圍、格式與內容，存成 Excel 總表或 CSV 明細。
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Analysis } from "../analysis_state.slint";
+import { ExportData } from "../export_state.slint";
+import { AnalysisHeader, Segmented } from "../widgets/analysis.slint";
+import { CheckGrid, ChoiceGrid } from "../widgets/choices.slint";
+import { Button } from "../widgets/controls.slint";
+import { DateRange } from "../widgets/date_range.slint";
+import { Hint } from "../widgets/common.slint";
+import { Icons } from "../widgets/icons.slint";
+
+component Title inherits Text {
+    color: Theme.text-muted;
+    font-size: Theme.font-small + 1px;
+    font-weight: 600;
+}
+
+export component ExportPage inherits VerticalLayout {
+    init => { Analysis.load(); }
+    padding: Theme.page-padding;
+    spacing: Theme.gap + 4px;
+    AnalysisHeader { title: @tr("Export"); show-refresh: false; }
+    ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            alignment: start;
+            padding-right: 12px;
+            spacing: 10px;
+            Title { text: @tr("Range"); }
+            ChoiceGrid {
+                columns: 4;
+                options: ExportData.range-options;
+                current-index <=> ExportData.range-index;
+            }
+            if ExportData.range-index == ExportData.range-options.length - 1: DateRange {
+                since <=> ExportData.custom-since;
+                until <=> ExportData.custom-until;
+            }
+            Rectangle { height: 6px; }
+            Title { text: @tr("Format"); }
+            HorizontalLayout {
+                alignment: start;
+                Segmented {
+                    options: [@tr("Excel workbook"), @tr("CSV, all details")];
+                    current-index <=> ExportData.format-index;
+                }
+            }
+            Hint {
+                text: ExportData.format-index == 0
+                    ? @tr("One file with a summary and one sheet for each item below.")
+                    : @tr("One table with a row for each day, machine, tool, project and model, for other programs.");
+            }
+            if ExportData.format-index == 0: VerticalLayout {
+                spacing: 10px;
+                Rectangle { height: 6px; }
+                Title { text: @tr("Sheets"); }
+                CheckGrid {
+                    columns: 3;
+                    items <=> ExportData.sections;
+                }
+            }
+            Rectangle { height: 6px; }
+            HorizontalLayout {
+                alignment: start;
+                Button {
+                    primary: true;
+                    icon: Icons.report;
+                    text: ExportData.working ? @tr("Exporting") : @tr("Export");
+                    enabled: !ExportData.working;
+                    clicked => { ExportData.export(); }
+                }
+            }
+        }
+    }
+}

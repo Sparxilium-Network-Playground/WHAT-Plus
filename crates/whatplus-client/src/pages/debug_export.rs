@@ -3,12 +3,13 @@
 //! 不含私鑰、passphrase 或 Discord token；金鑰只記錄檔名。
 
 use std::fmt::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use slint::ComponentHandle;
 use whatplus_proto::{Request, Response};
 
 use crate::ctx::Ctx;
+use crate::export::file;
 use crate::{AppWindow, StatusBar, debug_log};
 
 pub fn export(ctx: &Ctx) {
@@ -17,11 +18,7 @@ pub fn export(ctx: &Ctx) {
         "whatplus-debug-{}.txt",
         jiff::Zoned::now().strftime("%Y%m%d-%H%M%S")
     );
-    let Some(path) = rfd::FileDialog::new()
-        .set_file_name(&name)
-        .add_filter("Text", &["txt"])
-        .save_file()
-    else {
+    let Some(path) = file::ask(&ui, &name, "Text", "txt") else {
         return;
     };
     let client = client_section(ctx, &ui);
@@ -87,19 +84,10 @@ fn client_section(ctx: &Ctx, ui: &AppWindow) -> String {
     out
 }
 
-fn write(ctx: &Ctx, path: &PathBuf, client: &str, server: &str) {
+fn write(ctx: &Ctx, path: &Path, client: &str, server: &str) {
     let text = format!(
         "WHAT Plus debug export {}\n\n{client}\n# Server diagnostics\n{server}\n",
         jiff::Zoned::now().strftime("%Y-%m-%d %H:%M:%S %:z")
     );
-    match std::fs::write(path, text) {
-        Ok(()) => ctx.info(ctx.t(
-            &format!("Debug log saved to {}", path.display()),
-            &format!("除錯記錄已存到 {}", path.display()),
-        )),
-        Err(e) => ctx.error(ctx.t(
-            &format!("Cannot save {}: {e}", path.display()),
-            &format!("無法儲存 {}：{e}", path.display()),
-        )),
-    }
+    file::report(ctx, path, std::fs::write(path, text));
 }

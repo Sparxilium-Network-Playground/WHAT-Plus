@@ -1,6 +1,6 @@
 # 開發說明
 
-> 最後修改：2026-12-27 ｜ 基於 commit：`69a13e1`
+> 最後修改：2026-12-31 ｜ 基於 commit：`97c9d13`
 
 使用者文件：[INSTALL.md](INSTALL.md)（安裝、更新、常見問題）、[CLIENT-GUIDE.md](CLIENT-GUIDE.md)、[SERVER-TUI.md](SERVER-TUI.md)、[AGENT-TUI.md](AGENT-TUI.md)、[REMOTE-AGENT.md](REMOTE-AGENT.md)。
 
@@ -80,6 +80,7 @@ ui/
   app.slint            主視窗：自訂標題列＋側邊導覽（依面板）＋頁面；視窗沒有系統外框（no-frame），邊緣有調整大小的細條
   state.slint          前後端介面：每頁一個 global；Nav 有目前的面板（分析／報告／管理）與側邊欄開關
   analysis_state.slint 分析面板的 global（篩選、總覽、報表、專案／Session、計費區塊）
+  export_state.slint   「匯出」頁的 global
   theme.slint          色彩與尺寸：兩種風格（極簡線條／圓潤柔和）× 深淺色，顏色用 `c(極簡深, 極簡淺, 圓潤深, 圓潤淺)` 選取
   widgets/             小元件：common（PageFrame、FormRow、ListRow）、controls（自製的 Button、LineEdit、CheckBox、ComboBox、SpinBox、TimeField）、choices（Chip、ChoiceGrid、CheckGrid、Switch、TabBar、ConfirmSend）、icons、report_options（立即發送與排程共用的報告內容、範圍、頻道、底部動作列）、preview_pane、sidebar、title_bar（WindowCtl）、analysis（統計卡、頁首篩選、目前區塊卡片）、bar_chart、pie_chart（環圈圖：每塊的 SVG path 由 `src/analysis/share.rs` 算好，Slint 用 `Path` 疊起來）、range_bar（總覽的範圍快速選擇）、date_range（起訖日期，總覽與立即發送共用，用 std-widgets 的 `DatePickerPopup`）、price_list（模型價格搜尋）、confirm_dialog、discord_embed
   pages/               每頁一個檔案
@@ -95,7 +96,8 @@ src/
   debug_log.rs         客戶端自己的操作記錄（記憶體）
   i18n.rs              Rust 端文字的中英文
   window.rs            標題列的視窗操作（winit：drag_window、drag_resize_window、最大化／最小化）
-  analysis/            分析面板：送 Analyze 請求、把結果畫到各頁、表格排序與匯出 CSV
+  analysis/            分析面板：送 Analyze 請求、把結果畫到各頁、表格排序；`exports.rs` 把目前的查詢結果交給匯出模組
+  export/              匯出模組：`table`（原始數值的表格）→ `csv`／`xlsx`；`views` 轉換查詢結果，`summary` 由明細加總出總表，`fetch` 取資料，`page` 是「匯出」頁，`file` 是共用的存檔視窗與結果訊息
   pages/               每頁一個 controller
 ```
 
@@ -109,6 +111,7 @@ src/
 - 連線狀態（身分、位址、伺服器版本）只顯示在標題列，不要另外送一則訊息；頁面上方的訊息列留給操作結果與需要處理的事。
 - 視窗沒有系統外框，`window.rs` 在第一個視窗事件時請 DWM 畫圓角（`set_corner_preference`，Windows 11）；`app.slint` 的外框線也用 8px 圓角配合。
 - 有表格（`StandardTableView`）的頁面會算出有限的最大寬度，Slint 會把視窗縮到最小寬度；`app.slint` 在這些頁面設 `max-width` 解除限制。新增有表格的頁面時也要加。
+- 匯出的內容一律由查詢結果產生，不要取用畫面上的文字：調整畫面格式不應該改變檔案。CSV 的欄位名稱（`Column::id`）是固定的，不要翻譯或任意改名。
 - **不要把多個頁面寫進同一個檔案**：新增頁面時，各加一個 `ui/pages/*.slint` 與 `src/pages/*.rs`。
 
 ## 協定
@@ -129,6 +132,7 @@ src/
 | `Response::Preview.embed` | 與送到 Discord 的 embed 相同。客戶端用 `StyledText` 畫出 Discord 樣式（`widgets/discord_embed.slint`、`src/embed.rs`）；舊版伺服器沒有這個欄位時改顯示純文字 |
 | `Schedule.last_result` | 最近一次執行的結果。`last_run_at` 在「等待第一次發送」（`RUN_WAITING`）與「錯過」（`RUN_MISSED`）時也會更新，所以要看 `last_result` 才知道有沒有送出 |
 | `Analyze { query, filter }` | 分析面板的資料，見下方 |
+| `ExportDetail { range, filter, offset }` | 匯出用的明細（每天 × 機器 × 工具 × 專案 × 模型，`what-query/src/detail.rs`），從 0.2.23 開始有。一次最多 10,000 列或約 8 MB，客戶端用 `offset` 分次收齊；中途 `total` 改變時從頭再收 |
 
 `Analyze`：
 

@@ -5,6 +5,7 @@
 mod blocks;
 mod chart;
 mod common;
+mod exports;
 mod format;
 mod groups;
 mod overview;
@@ -23,6 +24,8 @@ use whatplus_proto::{Request, Response};
 use crate::ctx::Ctx;
 use crate::{Analysis, AppWindow, BlocksData, GroupData, Nav, Page, ReportData, StatusBar};
 use common::{Vc, strings};
+pub use exports::range_name;
+use exports::{Loaded, Slot};
 use table::SortableTable;
 
 #[derive(Default)]
@@ -35,6 +38,8 @@ struct State {
     seq: u64,
     /// 最近一次總覽查詢的範圍。
     overview_range: Option<RangePreset>,
+    /// 各表格目前的查詢結果，供匯出使用；重新查詢時先清掉。
+    loaded: [Option<Loaded>; Slot::COUNT],
 }
 
 thread_local! {
@@ -77,7 +82,7 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
     });
     let c = ctx.clone();
     report.on_export(move || {
-        export(&c, "report", |s| &s.report, reports::headers);
+        exports::csv(&c, Slot::Report);
     });
 
     let group = ui.global::<GroupData>();
@@ -103,19 +108,15 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
     });
     let c = ctx.clone();
     group.on_export_projects(move || {
-        export(&c, "projects", |s| &s.projects, |vc| {
-            groups::project_headers(vc)
-        });
+        exports::csv(&c, Slot::Projects);
     });
     let c = ctx.clone();
     group.on_export_sessions(move || {
-        export(&c, "sessions", |s| &s.sessions, |vc| {
-            groups::session_headers(vc)
-        });
+        exports::csv(&c, Slot::Sessions);
     });
     let c = ctx.clone();
     ui.global::<BlocksData>().on_export(move || {
-        export(&c, "blocks", |s| &s.blocks, blocks::headers);
+        exports::csv(&c, Slot::Blocks);
     });
 }
 
@@ -144,7 +145,8 @@ fn selected_machine(ui: &AppWindow) -> Option<String> {
         .map(|s| s.to_string())
 }
 
-fn filter(ui: &AppWindow) -> AnalysisFilter {
+/// 目前的機器與工具篩選（匯出頁也使用）。
+pub fn filter(ui: &AppWindow) -> AnalysisFilter {
     let a = ui.global::<Analysis>();
     let picked: Vec<Source> = [
         (a.get_claude(), Source::ClaudeCode),
@@ -194,16 +196,30 @@ pub fn load(ctx: &Ctx) {
     }
     let zh = ctx.zh();
     let page = ui.global::<Nav>().get_page();
+    if page == Page::Exports {
+        // 這一頁不查詢，只需要機器選單。
+        let machines = ctx.cache().machines.clone();
+        set_machine_options(ctx, &ui, &machines);
+        return;
+    }
     let Some(query) = query_for(&ui, page, zh) else {
         return;
     };
     let filter = filter(&ui);
+    let slot = Slot::of(&query);
     let seq = with_state(|s| {
         s.seq += 1;
+        if let Some(slot) = slot {
+            s.loaded[slot as usize] = None;
+        }
         s.seq
     });
     ui.global::<Analysis>().set_loading(true);
-    ctx.call_result(Request::Analyze { query, filter }, move |ctx, ui, result| {
+    let request = Request::Analyze {
+        query: query.clone(),
+        filter,
+    };
+    ctx.call_result(request, move |ctx, ui, result| {
         if with_state(|s| s.seq) != seq {
             return;
         }
@@ -216,6 +232,10 @@ pub fn load(ctx: &Ctx) {
             }) => {
                 set_machine_options(ctx, ui, &machines);
                 show(ctx, ui, &result, &timezone);
+                if let Some(slot) = slot {
+                    let loaded = Loaded::new(query, *result, &timezone);
+                    with_state(|s| s.loaded[slot as usize] = Some(loaded));
+                }
             }
             Ok(_) => ctx.error(ctx.t(
                 "Unexpected response from the server.",
@@ -270,50 +290,6 @@ fn show(ctx: &Ctx, ui: &AppWindow, result: &AnalysisResult, timezone: &str) {
             "The server is older and did not apply the selected range or the hourly chart. Update the server to use this range.",
             "伺服器版本較舊，沒有套用選取的範圍或每小時圖表。請更新伺服器後再使用這個範圍。",
         ));
-    }
-}
-
-/// 把目前的表格（含排序）存成 CSV。
-fn export(
-    ctx: &Ctx,
-    name: &str,
-    table: impl Fn(&State) -> &SortableTable,
-    headers: impl Fn(&Vc) -> Vec<String>,
-) {
-    let vc = Vc {
-        zh: ctx.zh(),
-        tz: jiff::tz::TimeZone::UTC,
-        now: jiff::Timestamp::now(),
-    };
-    let csv = STATE.with(|s| {
-        let s = s.borrow();
-        let t = table(&s);
-        (!t.is_empty()).then(|| t.to_csv(&headers(&vc)))
-    });
-    let Some(csv) = csv else {
-        ctx.error(ctx.t("Nothing to export yet.", "目前沒有資料可以匯出。"));
-        return;
-    };
-    let file = format!(
-        "whatplus-{name}-{}.csv",
-        jiff::Zoned::now().strftime("%Y%m%d-%H%M%S")
-    );
-    let Some(path) = rfd::FileDialog::new()
-        .set_file_name(&file)
-        .add_filter("CSV", &["csv"])
-        .save_file()
-    else {
-        return;
-    };
-    match std::fs::write(&path, csv) {
-        Ok(()) => ctx.info(ctx.t(
-            &format!("Exported to {}", path.display()),
-            &format!("已匯出到 {}", path.display()),
-        )),
-        Err(e) => ctx.error(ctx.t(
-            &format!("Cannot save {}: {e}", path.display()),
-            &format!("無法儲存 {}：{e}", path.display()),
-        )),
     }
 }
 

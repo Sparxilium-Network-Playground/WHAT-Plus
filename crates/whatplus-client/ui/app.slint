@@ -9,6 +9,7 @@ import { OverviewPage } from "pages/overview.slint";
 import { ReportsPage } from "pages/reports.slint";
 import { ProjectsPage, SessionsPage } from "pages/groups.slint";
 import { BlocksPage } from "pages/blocks.slint";
+import { ExportPage } from "pages/exports.slint";
 import { ConnectionPage } from "pages/connection.slint";
 import { StatusPage } from "pages/status.slint";
 import { NotConnectedPage } from "pages/not_connected.slint";
@@ -22,6 +23,7 @@ import { PreferencesPage } from "pages/preferences.slint";
 export { Theme, WindowCtl }
 export { Page, Nav, StatusBar, ConfirmData, Embed, EmbedField, CheckItem, Content, KeyValueRow, ConnData, StatusData, PushData, ScheduleRow, ScheduleData, DestinationRow, DestData, PricingData, PriceRow, PriceListData, MachineRow, MachineData, Prefs } from "state.slint";
 export { Date, StatCard, ChartBar, PieSlice, ModelShare, ActiveBlock, Analysis, OverviewData, ReportData, GroupData, BlocksData } from "analysis_state.slint";
+export { ExportData } from "export_state.slint";
 
 // 沒有系統外框時，用視窗邊緣的細條調整大小。
 component ResizeEdge inherits TouchArea {
@@ -99,6 +101,7 @@ export component AppWindow inherits Window {
                 if Nav.page == Page.projects: ProjectsPage { max-width: 100000px; }
                 if Nav.page == Page.sessions: SessionsPage { max-width: 100000px; }
                 if Nav.page == Page.blocks: BlocksPage { max-width: 100000px; }
+                if Nav.page == Page.exports: ExportPage { }
                 if Nav.page == Page.connection: ConnectionPage { }
                 if Nav.page == Page.status: StatusPage { }
                 if Nav.panel == 1 && Nav.page != Page.preferences && !StatusBar.connected: NotConnectedPage { }

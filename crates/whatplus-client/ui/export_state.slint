@@ -1,0 +1,16 @@
+import { Date } from "std-widgets.slint";
+import { CheckItem } from "state.slint";
+
+// 「匯出」頁的前後端介面。機器與工具的篩選沿用 Analysis。
+export global ExportData {
+    // 最後一個選項是自訂。
+    in-out property <int> range-index: 4;
+    in property <[string]> range-options;
+    in-out property <Date> custom-since;
+    in-out property <Date> custom-until;
+    // 0 = Excel 總表、1 = CSV 明細
+    in-out property <int> format-index: 0;
+    in-out property <[CheckItem]> sections;
+    in property <bool> working;
+    callback export();
+}

@@ -38,6 +38,7 @@ pub fn init(ctx: &Ctx, ui: &AppWindow) {
         });
         i18n::apply(language);
         crate::analysis::language_changed(&ctx);
+        crate::export::language_changed(&ctx);
         ui.set_theme_mode(theme);
         ui.global::<Theme>().set_skin(skin);
         if ui.global::<crate::StatusBar>().get_connected() {

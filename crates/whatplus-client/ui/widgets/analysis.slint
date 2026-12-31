@@ -143,6 +143,7 @@ component SourceToggle inherits HorizontalLayout {
 export component AnalysisHeader inherits HorizontalLayout {
     in property <string> title;
     in property <bool> show-sources: true;
+    in property <bool> show-refresh: true;
     spacing: 14px;
     Text {
         text: root.title;
@@ -174,7 +175,7 @@ export component AnalysisHeader inherits HorizontalLayout {
         text: "Antigravity";
         checked <=> Analysis.antigravity;
     }
-    Button {
+    if root.show-refresh: Button {
         text: @tr("Refresh");
         enabled: !Analysis.loading;
         clicked => { Analysis.load(); }
@@ -191,6 +192,8 @@ export component AnalysisNote inherits Text {
 
 export component ExportButton inherits Button {
     text: @tr("Export CSV");
+    // 載入中的表格還是舊範圍的資料。
+    enabled: !Analysis.loading;
 }
 
 component KeyValue inherits VerticalLayout {
