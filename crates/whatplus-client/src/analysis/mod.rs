@@ -6,7 +6,7 @@ mod blocks;
 mod chart;
 mod common;
 mod exports;
-mod format;
+pub mod format;
 mod groups;
 mod overview;
 mod overview_range;
@@ -145,8 +145,8 @@ fn selected_machine(ui: &AppWindow) -> Option<String> {
         .map(|s| s.to_string())
 }
 
-/// 目前的機器與工具篩選（匯出頁也使用）。
-pub fn filter(ui: &AppWindow) -> AnalysisFilter {
+/// 目前的機器與工具篩選。
+fn filter(ui: &AppWindow) -> AnalysisFilter {
     let a = ui.global::<Analysis>();
     let picked: Vec<Source> = [
         (a.get_claude(), Source::ClaudeCode),
@@ -164,6 +164,7 @@ pub fn filter(ui: &AppWindow) -> AnalysisFilter {
             picked
         },
         machines: selected_machine(ui).into_iter().collect(),
+        ..Default::default()
     }
 }
 
@@ -196,12 +197,6 @@ pub fn load(ctx: &Ctx) {
     }
     let zh = ctx.zh();
     let page = ui.global::<Nav>().get_page();
-    if page == Page::Exports {
-        // 這一頁不查詢，只需要機器選單。
-        let machines = ctx.cache().machines.clone();
-        set_machine_options(ctx, &ui, &machines);
-        return;
-    }
     let Some(query) = query_for(&ui, page, zh) else {
         return;
     };

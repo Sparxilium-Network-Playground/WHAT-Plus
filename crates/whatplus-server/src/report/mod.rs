@@ -52,6 +52,10 @@ fn load(store: &Store, period: &Period, content: &ReportContent) -> Result<Vec<S
     Ok(store
         .records_between(period.start.timestamp(), period.end.timestamp())?
         .into_iter()
-        .filter(|r| filter.has_machine(&r.agent_name) && filter.has_source(r.record.source))
+        .filter(|r| {
+            filter.has_machine(&r.agent_name)
+                && filter.has_source(r.record.source)
+                && filter.has_record(&r.record)
+        })
         .collect())
 }

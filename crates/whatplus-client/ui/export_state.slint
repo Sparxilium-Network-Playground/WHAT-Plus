@@ -1,7 +1,14 @@
 import { Date } from "std-widgets.slint";
 import { CheckItem } from "state.slint";
 
-// 「匯出」頁的前後端介面。機器與工具的篩選沿用 Analysis。
+export struct ExportFilterItem {
+    name: string,
+    label: string,
+    cost: string,
+    checked: bool,
+}
+
+// 「匯出」頁的前後端介面。
 export global ExportData {
     // 最後一個選項是自訂。
     in-out property <int> range-index: 4;
@@ -11,6 +18,31 @@ export global ExportData {
     // 0 = Excel 總表、1 = CSV 明細
     in-out property <int> format-index: 0;
     in-out property <[CheckItem]> sections;
+
+    // 篩選：目前的條件（工具、機器、模型、專案）與它的清單。
+    in-out property <int> facet-index;
+    in property <[string]> facets;
+    in property <[ExportFilterItem]> items;
+    in-out property <string> search;
+    in property <string> search-hint;
+    in property <bool> filtered;
+    in property <bool> loading;
+    in property <string> note;
+    // 符合條件的用量
+    in property <string> matched;
+    in property <bool> has-match;
+
     in property <bool> working;
+    in property <bool> has-saved;
+
+    // 範圍改變：重新取得選項
+    callback load();
+    // 條件或搜尋改變：重畫清單
+    callback refresh();
+    callback toggle(string);
+    callback only(string);
+    callback check-all(bool);
+    callback reset();
     callback export();
+    callback open-folder();
 }

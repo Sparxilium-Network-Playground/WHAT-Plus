@@ -7,6 +7,7 @@
 //! - `csv`、`xlsx`：檔案格式
 //! - `file`：存檔視窗與寫檔
 
+mod choices;
 mod csv;
 mod fetch;
 pub mod file;

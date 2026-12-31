@@ -1,0 +1,127 @@
+// 匯出頁右側的篩選：上方切換條件，下面是可搜尋、可複選的清單。
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { ExportData, ExportFilterItem } from "../export_state.slint";
+import { Segmented } from "analysis.slint";
+import { Button, CheckMark, LineEdit } from "controls.slint";
+import { Hint, Panel } from "common.slint";
+
+component FilterRow inherits Rectangle {
+    in property <ExportFilterItem> item;
+    height: 34px;
+    border-radius: Theme.small-radius;
+    background: ta.has-hover || only-ta.has-hover ? Theme.nav-hover : transparent;
+    accessible-role: checkbox;
+    accessible-label: root.item.label;
+    accessible-checkable: true;
+    accessible-checked: root.item.checked;
+    accessible-action-default => { ExportData.toggle(root.item.name); }
+    fs := FocusScope {
+        key-pressed(e) => {
+            if e.text == " " || e.text == "\n" {
+                ExportData.toggle(root.item.name);
+                return accept;
+            }
+            reject
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { ExportData.toggle(root.item.name); }
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 14px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            CheckMark { checked: root.item.checked; active: ta.has-hover; focused: fs.has-focus; }
+        }
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0;
+            text: root.item.label;
+            color: root.item.checked ? Theme.text : Theme.text-muted;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        // 滑到這一列時才顯示。
+        Rectangle {
+            width: only-text.preferred-width + 12px;
+            only-text := Text {
+                visible: ta.has-hover || only-ta.has-hover;
+                text: @tr("Only this");
+                color: only-ta.has-hover ? Theme.text : Theme.text-muted;
+                font-size: Theme.font-small;
+                vertical-alignment: center;
+            }
+            only-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { ExportData.only(root.item.name); }
+            }
+        }
+        Text {
+            text: root.item.cost;
+            min-width: 64px;
+            color: Theme.text-muted;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component ExportFilter inherits Panel {
+    VerticalLayout {
+        padding: 12px;
+        spacing: 10px;
+        HorizontalLayout {
+            Segmented {
+                horizontal-stretch: 0;
+                options: ExportData.facets;
+                current-index <=> ExportData.facet-index;
+                selected => {
+                    ExportData.search = "";
+                    ExportData.refresh();
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            LineEdit {
+                placeholder-text: ExportData.search-hint;
+                text <=> ExportData.search;
+                edited => { ExportData.refresh(); }
+            }
+            Button {
+                text: @tr("Select all");
+                clicked => { ExportData.check-all(true); }
+            }
+            Button {
+                text: @tr("Select none");
+                clicked => { ExportData.check-all(false); }
+            }
+        }
+        if ExportData.items.length > 0: ListView {
+            vertical-stretch: 1;
+            min-height: 100px;
+            for item in ExportData.items: FilterRow { item: item; }
+        }
+        if ExportData.items.length == 0: Rectangle {
+            vertical-stretch: 1;
+            min-height: 100px;
+            Text {
+                width: 100%;
+                text: ExportData.loading ? @tr("Loading…") : ExportData.note != "" ? ExportData.note : @tr("No matching usage.");
+                wrap: word-wrap;
+                color: Theme.text-muted;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        if ExportData.note != "" && ExportData.items.length > 0: Hint {
+            text: ExportData.note;
+            min-height: self.preferred-height;
+        }
+    }
+}

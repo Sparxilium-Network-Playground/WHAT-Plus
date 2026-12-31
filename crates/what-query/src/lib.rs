@@ -10,7 +10,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use what_core::{Granularity, GroupSummary, Source, UsageRecord, blocks::DEFAULT_BLOCK_HOURS};
 
-pub use detail::DetailRow;
+pub use detail::{ChoiceRow, DetailRow};
 pub use range::{QueryContext, RangePreset};
 pub use views::{BlockView, BlocksReport, HourPeriod, HourlyReport, Overview, PeriodReport};
 
@@ -69,12 +69,20 @@ pub struct AnalysisFilter {
     /// 來源機器名稱。
     #[serde(default)]
     pub machines: Vec<String>,
+    /// 模型與專案名稱（2026-12-31 加入，匯出頁使用）；舊版伺服器會忽略。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub models: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub projects: Vec<String>,
 }
 
 impl AnalysisFilter {
     /// 最多可以指定的機器數與名稱長度。
     pub const MAX_MACHINES: usize = 200;
     pub const MAX_NAME_CHARS: usize = 200;
+    /// 模型或專案的數量與名稱長度（專案名稱可能是路徑）。
+    pub const MAX_NAMES: usize = 5000;
+    pub const MAX_PROJECT_CHARS: usize = 1000;
 
     pub fn validate(&self) -> Result<(), String> {
         if self.machines.len() > Self::MAX_MACHINES
@@ -85,16 +93,33 @@ impl AnalysisFilter {
         {
             return Err("too many machines or machine name too long".into());
         }
+        if [&self.models, &self.projects].iter().any(|names| {
+            names.len() > Self::MAX_NAMES
+                || names
+                    .iter()
+                    .any(|n| n.chars().count() > Self::MAX_PROJECT_CHARS)
+        }) {
+            return Err("too many models or projects, or a name is too long".into());
+        }
         Ok(())
     }
 
     /// 沒有任何限制。
     pub fn is_all(&self) -> bool {
-        self.sources.is_empty() && self.machines.is_empty()
+        self.sources.is_empty()
+            && self.machines.is_empty()
+            && self.models.is_empty()
+            && self.projects.is_empty()
     }
 
     pub fn has_machine(&self, name: &str) -> bool {
         self.machines.is_empty() || self.machines.iter().any(|m| m == name)
+    }
+
+    /// 紀錄符合模型與專案的條件。
+    pub fn has_record(&self, record: &UsageRecord) -> bool {
+        (self.models.is_empty() || self.models.contains(&record.model))
+            && (self.projects.is_empty() || self.projects.contains(&record.project))
     }
 
     pub fn has_source(&self, source: Source) -> bool {
@@ -296,7 +321,7 @@ mod tests {
             &records,
             &AnalysisFilter {
                 sources: vec![Source::ClaudeCode],
-                machines: vec![],
+                ..Default::default()
             },
             &ctx(),
             &queries[0],

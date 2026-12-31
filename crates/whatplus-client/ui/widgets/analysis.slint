@@ -143,7 +143,6 @@ component SourceToggle inherits HorizontalLayout {
 export component AnalysisHeader inherits HorizontalLayout {
     in property <string> title;
     in property <bool> show-sources: true;
-    in property <bool> show-refresh: true;
     spacing: 14px;
     Text {
         text: root.title;
@@ -175,7 +174,7 @@ export component AnalysisHeader inherits HorizontalLayout {
         text: "Antigravity";
         checked <=> Analysis.antigravity;
     }
-    if root.show-refresh: Button {
+    Button {
         text: @tr("Refresh");
         enabled: !Analysis.loading;
         clicked => { Analysis.load(); }

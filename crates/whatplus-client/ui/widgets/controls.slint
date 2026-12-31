@@ -152,6 +152,21 @@ export component LineEdit inherits Rectangle {
     }
 }
 
+// 勾選框的方塊，只顯示狀態。
+export component CheckMark inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> active;
+    in property <bool> focused;
+    width: 18px;
+    height: 18px;
+    border-radius: Theme.soft ? 6px : 4px;
+    border-width: root.checked ? 0px : 1.5px;
+    border-color: root.active || root.focused ? Theme.accent : Theme.text-muted;
+    background: root.checked ? Theme.primary : Theme.field-bg;
+    if root.checked: Icon { commands: Icons.check; color: Theme.primary-text; size: 14px; stroke-width: 2px; }
+    if root.focused: FocusRing { border-radius: 5px; }
+}
+
 export component CheckBox inherits Rectangle {
     in property <string> text;
     in-out property <bool> checked;
@@ -179,16 +194,7 @@ export component CheckBox inherits Rectangle {
         spacing: 8px;
         VerticalLayout {
             alignment: center;
-            Rectangle {
-                width: 18px;
-                height: 18px;
-                border-radius: Theme.soft ? 6px : 4px;
-                border-width: root.checked ? 0px : 1.5px;
-                border-color: ta.has-hover || fs.has-focus ? Theme.accent : Theme.text-muted;
-                background: root.checked ? Theme.primary : Theme.field-bg;
-                if root.checked: Icon { commands: Icons.check; color: Theme.primary-text; size: 14px; stroke-width: 2px; }
-                if fs.has-focus: FocusRing { border-radius: 5px; }
-            }
+            CheckMark { checked: root.checked; active: ta.has-hover; focused: fs.has-focus; }
         }
         if root.text != "": Text { text: root.text; color: Theme.text; vertical-alignment: center; }
     }

@@ -647,3 +647,21 @@ msgstr "匯出中"
 
 msgid "Range"
 msgstr "範圍"
+
+msgid "Only this"
+msgstr "只選這個"
+
+msgid "Select none"
+msgstr "全不選"
+
+msgid "No matching usage."
+msgstr "沒有符合的用量。"
+
+msgid "Include"
+msgstr "包含的內容"
+
+msgid "Reset filters"
+msgstr "重設篩選"
+
+msgid "Open folder"
+msgstr "開啟資料夾"

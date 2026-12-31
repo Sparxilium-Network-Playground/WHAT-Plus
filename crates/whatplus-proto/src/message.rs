@@ -112,6 +112,8 @@ pub enum Request {
         #[serde(default)]
         offset: u64,
     },
+    /// 範圍內出現過的機器、工具、專案與模型，供匯出頁篩選（2026-12-31 加入）。
+    ExportChoices { range: what_query::RangePreset },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -194,6 +196,11 @@ pub enum Response {
         /// 伺服器的時區（IANA 名稱）與當地的今天；日期都以此計算。
         timezone: String,
         today: jiff::civil::Date,
+    },
+    ExportChoices {
+        /// 費用高的在前；太多時只有前面的部分。
+        rows: Vec<what_query::ChoiceRow>,
+        total: u64,
     },
 }
 

@@ -250,6 +250,10 @@ async fn tofu_roles_and_upload() {
         offset: 0,
     };
     assert!(agent.request(export).await.is_err());
+    let choices = Request::ExportChoices {
+        range: what_query::RangePreset::All,
+    };
+    assert!(agent.request(choices).await.is_err());
     agent.close().await;
 
     // admin 看得到 agent，不能停用自己（admin 公鑰）。
@@ -357,8 +361,8 @@ async fn tofu_roles_and_upload() {
             range: None,
         },
         filter: what_query::AnalysisFilter {
-            sources: vec![],
             machines,
+            ..Default::default()
         },
     };
     let today_cost = |resp: Response| match resp {
@@ -443,8 +447,8 @@ async fn tofu_roles_and_upload() {
     let export = |machines: Vec<String>, range, offset| Request::ExportDetail {
         range,
         filter: what_query::AnalysisFilter {
-            sources: vec![],
             machines,
+            ..Default::default()
         },
         offset,
     };
@@ -462,6 +466,26 @@ async fn tofu_roles_and_upload() {
     assert_eq!(past_end, (0, total));
     let nobody = export(vec!["nobody".into()], all, 0);
     assert_eq!(count(admin.request(nobody).await.unwrap()), (0, 0));
+    // 篩選選項的合計與明細相同；只選一個模型時只回傳那個模型。
+    let resp = admin.request(Request::ExportChoices { range: all }).await;
+    let Response::ExportChoices { rows, total } = resp.unwrap() else {
+        panic!()
+    };
+    assert!(!rows.is_empty() && rows.len() as u64 == total);
+    let model = |name: &str| Request::ExportDetail {
+        range: all,
+        filter: what_query::AnalysisFilter {
+            models: vec![name.into()],
+            ..Default::default()
+        },
+        offset: 0,
+    };
+    let resp = admin.request(model(&rows[0].model)).await.unwrap();
+    let Response::ExportDetail { rows: only, .. } = resp else {
+        panic!()
+    };
+    assert!(!only.is_empty() && only.iter().all(|r| r.model == rows[0].model));
+    assert_eq!(count(admin.request(model("none")).await.unwrap()), (0, 0));
     let zero_days = export(vec![], what_query::RangePreset::LastDays(0), 0);
     assert!(admin.request(zero_days).await.is_err());
 

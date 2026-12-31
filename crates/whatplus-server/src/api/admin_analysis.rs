@@ -43,7 +43,7 @@ pub fn context(app: &App) -> QueryContext {
     }
 }
 
-/// `since` 之後、符合機器篩選的紀錄；`None` 代表全部。
+/// `since` 之後、符合機器、模型與專案篩選的紀錄；`None` 代表全部。
 pub fn records_since(
     app: &App,
     ctx: &QueryContext,
@@ -58,7 +58,7 @@ pub fn records_since(
     let mut records = app
         .store
         .records_between(since.unwrap_or(Timestamp::UNIX_EPOCH), until)?;
-    records.retain(|r| filter.has_machine(&r.agent_name));
+    records.retain(|r| filter.has_machine(&r.agent_name) && filter.has_record(&r.record));
     Ok(records)
 }
 

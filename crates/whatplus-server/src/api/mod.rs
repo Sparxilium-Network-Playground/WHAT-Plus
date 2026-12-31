@@ -44,6 +44,7 @@ pub fn request_name(req: &Request) -> &'static str {
         Request::GetDiagnostics => "get_diagnostics",
         Request::Analyze { .. } => "analyze",
         Request::ExportDetail { .. } => "export_detail",
+        Request::ExportChoices { .. } => "export_choices",
     }
 }
 
@@ -104,6 +105,7 @@ pub async fn handle(app: &App, who: &Identity, req: Request) -> Response {
         Request::SearchPrices { query } => admin_pricing::search(app, &query),
         Request::GetDiagnostics => admin_diagnostics::get(app),
         Request::Analyze { query, filter } => admin_analysis::analyze(app, query, filter),
+        Request::ExportChoices { range } => admin_export::choices(app, range),
         Request::ExportDetail {
             range,
             filter,

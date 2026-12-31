@@ -65,16 +65,62 @@ pub fn detail<'a>(
         .collect()
 }
 
+/// 匯出頁的篩選選項：範圍內出現過的機器 × 工具 × 專案 × 模型組合。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChoiceRow {
+    pub machine: String,
+    pub source: Source,
+    pub project: String,
+    pub model: String,
+    pub cost_usd: f64,
+    pub requests: u64,
+}
+
+/// 由明細合併日期，費用高的在前。回傳（放得進一次回應的列, 全部的列數）。
+pub fn choices(rows: &[DetailRow]) -> (Vec<ChoiceRow>, usize) {
+    let mut groups = BTreeMap::<(&str, Source, &str, &str), (f64, u64)>::new();
+    for r in rows {
+        let g = groups
+            .entry((&r.machine, r.source, &r.project, &r.model))
+            .or_default();
+        g.0 += r.totals.cost_usd;
+        g.1 += r.totals.requests;
+    }
+    let total = groups.len();
+    let mut list: Vec<_> = groups
+        .into_iter()
+        .map(
+            |((machine, source, project, model), (cost_usd, requests))| ChoiceRow {
+                machine: machine.into(),
+                source,
+                project: project.into(),
+                model: model.into(),
+                cost_usd,
+                requests,
+            },
+        )
+        .collect();
+    list.sort_by(|a, b| b.cost_usd.total_cmp(&a.cost_usd));
+    let list = fit(list, |r| r.machine.len() + r.project.len() + r.model.len());
+    (list, total)
+}
+
 /// 從 `offset` 開始、放得進一次回應的列；還有資料時至少回傳一列。
 pub fn page(rows: Vec<DetailRow>, offset: usize) -> Vec<DetailRow> {
+    fit(rows.into_iter().skip(offset), |r| {
+        r.machine.len() + r.project.len() + r.model.len()
+    })
+}
+
+/// 放得進一次回應的前幾列；`names` 是一列中名稱的長度。
+fn fit<T>(rows: impl IntoIterator<Item = T>, names: impl Fn(&T) -> usize) -> Vec<T> {
     let mut bytes = 0;
     rows.into_iter()
-        .skip(offset)
         .take(PAGE_ROWS)
         .take_while(|r| {
             let first = bytes == 0;
             // JSON 跳脫後最長是原本的 6 倍。
-            bytes += ROW_BYTES + 6 * (r.machine.len() + r.project.len() + r.model.len());
+            bytes += ROW_BYTES + 6 * names(r);
             first || bytes <= PAGE_BYTES
         })
         .collect()
@@ -135,6 +181,22 @@ mod tests {
         );
         assert_eq!(page(rows.clone(), 3).len(), 1);
         assert!(page(rows.clone(), 4).is_empty());
+
+        // 選項不分日期，費用高的在前。
+        let (list, total) = choices(&rows);
+        assert_eq!(total, 3);
+        let brief: Vec<_> = list
+            .iter()
+            .map(|c| (c.machine.as_str(), c.source, c.cost_usd, c.requests))
+            .collect();
+        assert_eq!(
+            brief,
+            [
+                ("pc", Source::Codex, 8.0, 2),
+                ("pc", Source::ClaudeCode, 3.0, 2),
+                ("nas", Source::ClaudeCode, 2.0, 1),
+            ]
+        );
 
         // 名稱很長時一次少回一點，但一定有進度。
         let mut long = rows;

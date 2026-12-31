@@ -1,6 +1,6 @@
 # 開發說明
 
-> 最後修改：2026-12-31 ｜ 基於 commit：`97c9d13`
+> 最後修改：2026-12-31 ｜ 基於 commit：`c56e5b3`
 
 使用者文件：[INSTALL.md](INSTALL.md)（安裝、更新、常見問題）、[CLIENT-GUIDE.md](CLIENT-GUIDE.md)、[SERVER-TUI.md](SERVER-TUI.md)、[AGENT-TUI.md](AGENT-TUI.md)、[REMOTE-AGENT.md](REMOTE-AGENT.md)。
 
@@ -97,7 +97,7 @@ src/
   i18n.rs              Rust 端文字的中英文
   window.rs            標題列的視窗操作（winit：drag_window、drag_resize_window、最大化／最小化）
   analysis/            分析面板：送 Analyze 請求、把結果畫到各頁、表格排序；`exports.rs` 把目前的查詢結果交給匯出模組
-  export/              匯出模組：`table`（原始數值的表格）→ `csv`／`xlsx`；`views` 轉換查詢結果，`summary` 由明細加總出總表，`fetch` 取資料，`page` 是「匯出」頁，`file` 是共用的存檔視窗與結果訊息
+  export/              匯出模組：`table`（原始數值的表格）→ `csv`／`xlsx`；`views` 轉換查詢結果，`summary` 由明細加總出總表，`fetch` 取資料，`choices` 是篩選條件，`page` 是「匯出」頁，`file` 是共用的存檔視窗與結果訊息
   pages/               每頁一個 controller
 ```
 
@@ -133,6 +133,8 @@ src/
 | `Schedule.last_result` | 最近一次執行的結果。`last_run_at` 在「等待第一次發送」（`RUN_WAITING`）與「錯過」（`RUN_MISSED`）時也會更新，所以要看 `last_result` 才知道有沒有送出 |
 | `Analyze { query, filter }` | 分析面板的資料，見下方 |
 | `ExportDetail { range, filter, offset }` | 匯出用的明細（每天 × 機器 × 工具 × 專案 × 模型，`what-query/src/detail.rs`），從 0.2.23 開始有。一次最多 10,000 列或約 8 MB，客戶端用 `offset` 分次收齊；中途 `total` 改變時從頭再收 |
+| `ExportChoices { range }` | 匯出頁的篩選選項：範圍內出現過的機器 × 工具 × 專案 × 模型與費用，從 0.2.24 開始有。清單與符合的金額由客戶端計算（`export/choices.rs`） |
+| `AnalysisFilter` 的 `models`、`projects` | 從 0.2.24 開始有，目前只有匯出頁使用。舊版伺服器會忽略它們而回傳全部；匯出頁要先有 `ExportChoices` 的回應才能匯出，所以不會拿到沒有篩選的資料 |
 
 `Analyze`：
 

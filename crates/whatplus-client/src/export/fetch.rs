@@ -168,6 +168,13 @@ pub async fn workbook(backend: Arc<Backend>, plan: Plan) -> Result<Vec<Table>, S
                     ),
                     format!("計費區塊依開始時間列入，只有最近 {days} 天，每個工具最多 {MAX_BLOCKS} 個"),
                 ));
+                if !plan.filter.models.is_empty() || !plan.filter.projects.is_empty() {
+                    notes.push((
+                        "Billing blocks are calculated from the selected models and projects only"
+                            .into(),
+                        "計費區塊只用選取的模型與專案計算，時間可能與實際的區塊不同".into(),
+                    ));
+                }
                 let mut all = Vec::new();
                 for source in Source::ALL {
                     if !plan.filter.has_source(source) {
@@ -206,9 +213,14 @@ fn overview(plan: &Plan, data: &Detail, tz: &TimeZone, notes: &[(String, String)
     let first = data.rows.iter().map(|r| r.date).min();
     let last = data.rows.iter().map(|r| r.date).max();
     let date = |d: Option<Date>| d.map(Value::Date).unwrap_or(Value::Empty);
+    // 名稱很多時只寫數量，完整清單在各自的工作表。
+    const MAX_LISTED: usize = 20;
     let list = |names: Vec<String>| {
         if names.is_empty() {
             t("All", "全部")
+        } else if names.len() > MAX_LISTED {
+            let n = names.len();
+            t(&format!("{n} selected"), &format!("已選 {n} 個"))
         } else {
             Value::text(names.join(", "))
         }
@@ -229,6 +241,8 @@ fn overview(plan: &Plan, data: &Detail, tz: &TimeZone, notes: &[(String, String)
             list(plan.filter.sources.iter().map(|s| s.to_string()).collect()),
         ],
         vec![t("Machines", "機器"), list(plan.filter.machines.clone())],
+        vec![t("Models", "模型"), list(plan.filter.models.clone())],
+        vec![t("Projects", "專案"), list(plan.filter.projects.clone())],
         vec![t("Time zone", "時區"), Value::text(&data.timezone)],
         vec![
             t("Exported at", "匯出時間"),
@@ -250,7 +264,8 @@ fn overview(plan: &Plan, data: &Detail, tz: &TimeZone, notes: &[(String, String)
             .iter()
             .filter(|r| r.source == source)
             .map(|r| r.totals.cost_usd)
-            .sum();
+            // 空的 `sum` 是 -0.0。
+            .fold(0.0, |a, b| a + b);
         rows.push(vec![
             Value::text(format!("{} (USD)", source.display_name())),
             Value::Usd(cost),

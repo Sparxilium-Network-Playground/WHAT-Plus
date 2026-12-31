@@ -58,6 +58,7 @@ pub fn from_ui(sources: &ModelRc<CheckItem>, machines: &ModelRc<CheckItem>) -> A
             .iter()
             .map(|c| c.label.to_string())
             .collect(),
+        ..Default::default()
     }
 }
 
@@ -120,6 +121,7 @@ mod tests {
         let some = AnalysisFilter {
             sources: vec![Source::Codex],
             machines: vec!["b".into(), "gone".into()],
+            ..Default::default()
         };
         let machines = machines_ui(&known, &some);
         assert_eq!(machines.row_count(), 3);
